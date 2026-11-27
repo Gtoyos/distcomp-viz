@@ -1,0 +1,13 @@
+[workspace]
+members = ["of", "iis"]
+resolver = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = true
+
+[profile.test]
+opt-level = 3

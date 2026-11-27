@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obstruction-Free Consensus</title>
+<meta name="description" content="Step through obstruction-free consensus from read/write registers: a commit-adopt chain, every read and write on a timeline, with livelock, solo runs and crashes.">
+<meta name="author" content="Guillermo Toyos-Marfurt">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Obstruction-Free Consensus">
+<meta property="og:description" content="Step through obstruction-free consensus from read/write registers: a commit-adopt chain, every read and write on a timeline, with livelock, solo runs and crashes.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Obstruction-Free Consensus">
+<meta name="twitter:description" content="Step through obstruction-free consensus from read/write registers: a commit-adopt chain, every read and write on a timeline, with livelock, solo runs and crashes.">
+<style>
+  /* STIX Two Text, SIL Open Font License 1.1 (../fonts/OFL.txt), self-hosted */
+  @font-face { font-family: "STIX Two Text"; font-style: italic; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-italic-greek.woff2) format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: italic; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-italic-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: italic; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-italic-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "STIX Two Text"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-normal-greek.woff2) format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-normal-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-normal-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  :root {
+    --bg: #ffffff; --panel: #ffffff; --ink: #000000; --muted: #595959; --line: #e3e3e3; --rule: #b0b0b0;
+    --band: #f3f3f3; --band2: #e6e6e6; --accent: #000000; --hl: #e6e6e6;
+    --gold: #9a5f00; --ok: #2b7a4b; --bad: #b23a3a;
+    --serif: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #000000; --panel: #000000; --ink: #ffffff; --muted: #a6a6a6; --line: #262626; --rule: #4d4d4d;
+      --band: #121212; --band2: #1f1f1f; --accent: #ffffff; --hl: #2b2b2b;
+      --gold: #e0a63a; --ok: #58b97f; --bad: #e88a8a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--serif); }
+  main { max-width: 1180px; margin: 0 auto; padding: 40px 24px 72px; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  h1 { font-size: 34px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 10px; max-width: 960px; font-size: 18px; line-height: 1.5; }
+  .model { margin: 0 0 20px; font: 14px var(--sans); color: var(--muted); letter-spacing: .01em; }
+  .model b { font-weight: 600; color: var(--ink); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; margin-right: 6px; }
+  h2 { font: 600 15px var(--serif); font-variant: small-caps; letter-spacing: .08em; margin: 0 0 14px; }
+  .sec { margin-top: 48px; border-top: 1px solid var(--rule); padding-top: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  label { color: var(--muted); font: 14px var(--sans); display: inline-flex; align-items: center; gap: 6px; }
+  select, input[type=number], input[type=text], textarea, button {
+    font: 14px var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--rule);
+    border-radius: 6px; padding: 5px 12px; min-height: 34px;
+  }
+  input[type=number] { width: 56px; }
+  button { cursor: pointer; transition: border-color .12s, background .12s; }
+  button:hover:not(:disabled) { border-color: var(--ink); background: var(--band); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; min-width: 84px; min-height: 36px; padding: 6px 20px; }
+  button.primary:hover:not(:disabled) { background: var(--ink); opacity: .86; }
+  input[type=range] { accent-color: var(--ink); }
+  input[type=checkbox] { accent-color: var(--ink); width: 15px; height: 15px; }
+  textarea { width: 100%; font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; resize: vertical; }
+  .chip { display: inline-block; min-width: 22px; padding: 0 8px; border-radius: 11px; color: #fff; font: 600 13px var(--sans); text-align: center; }
+  .weights { display: flex; gap: 6px 14px; flex-wrap: wrap; }
+  .weights label { gap: 4px; } .weights input[type=range] { width: 78px; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px 28px; border-bottom: 1px solid var(--rule); }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; padding: 9px 0; min-height: 0; font: 15px var(--sans); color: var(--muted); background: none; }
+  .tabs button:hover:not(:disabled) { color: var(--ink); border-bottom-color: var(--rule); background: none; }
+  .tabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+  .scendesc { color: var(--muted); margin: 10px 0 16px; min-height: 26px; max-width: 800px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 12px 0 0; border-top: 1px solid var(--line); }
+  .controls .variant { margin-left: auto; color: var(--ink); }
+  .hint { color: var(--muted); font: 14px/1.5 var(--sans); margin-top: 10px; max-width: 480px; }
+  #modeHelp { margin: 8px 0 0; max-width: 820px; padding-bottom: 4px; }
+  .inlbl { font: 600 14px var(--sans); }
+  details.setup { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  details.setup summary { cursor: pointer; font: 600 14px var(--sans); }
+  details.setup > div, details.setup > textarea { margin-top: 12px; }
+
+  .tlsec { margin-top: 24px; }
+  .status { font: 14px var(--sans); color: var(--muted); margin-bottom: 10px; }
+  .status b { color: var(--ink); }
+  .status b.ok { color: var(--ok); } .status b.bad { color: var(--bad); }
+  .narr { min-height: 54px; padding: 3px 16px; border-left: 3px solid var(--ink); margin: 0 0 16px; font-size: 18px; line-height: 1.5; }
+  .narr.pinned { border-left-style: dashed; }
+  .lnref { color: var(--muted); font: 13.5px var(--sans); margin-left: 8px; white-space: nowrap; }
+  .warn { color: var(--bad); }
+  .tlbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+  .tlbar #scrub { flex: 1 1 120px; min-width: 100px; }
+  .tlbar .sp { flex: 0 1 12px; }
+  #scrubLabel { font: 13.5px var(--sans); color: var(--muted); min-width: 92px; }
+  #branchNote { margin: 0 0 12px; }
+
+  .tl { display: grid; grid-template-columns: 236px 1fr; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .rail { border-right: 1px solid var(--rule); font-family: var(--sans); min-width: 0; }
+  .axis-spacer { height: 26px; }
+  .card { height: 80px; padding: 6px 10px 6px 2px; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-top: 1px solid var(--line); }
+  .card:nth-child(even) { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
+  .card.active { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 9%, transparent)); }
+  .card.crashed .name, .card.crashed .meta { text-decoration: line-through; text-decoration-color: var(--bad); }
+  .card .top { display: flex; align-items: center; gap: 8px; }
+  .card .name { font-weight: 700; font-size: 15px; }
+  .card .meta { color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .btns { margin-left: auto; display: flex; gap: 4px; }
+  .card .btns button { padding: 1px 9px; font-size: 13px; min-height: 26px; border-radius: 5px; }
+  .card .btns .crash { color: var(--bad); }
+  .card.done .meta b { color: var(--gold); }
+  .scroll { overflow-x: auto; overflow-y: hidden; min-width: 0; }
+  svg text { font-family: var(--sans); }
+  .glyph { cursor: pointer; }
+  .glyph:hover .shape { filter: brightness(1.12); }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  .glyph.pop { animation: pop .24s ease-out; transform-box: fill-box; transform-origin: center; }
+  @media (prefers-reduced-motion: reduce) { .glyph.pop { animation: none; } }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; color: var(--muted); font: 14px var(--sans); margin-top: 12px; }
+  .lg { display: inline-flex; align-items: center; gap: 6px; }
+  .lg svg { width: 26px; height: 26px; overflow: visible; }
+  .lg svg text { text-anchor: middle; font: 700 13px var(--sans); }
+  .legend-note { color: var(--muted); font: 14px/1.5 var(--sans); margin: 8px 0 0; max-width: 820px; }
+  .refs ol { margin: 12px 0 4px; padding-left: 24px; font-size: 15px; line-height: 1.5; }
+  .refs li { margin-bottom: 6px; padding-left: 4px; }
+  .refs li:target { background: var(--hl); }
+  .byline { margin: 24px 0 0; color: var(--muted); font: 14px var(--sans); }
+  .byline a { color: inherit; text-underline-offset: 2px; }
+  .aside { margin: 10px 0 4px; font-size: 16px; max-width: 760px; }
+
+  .memwrap { overflow-x: auto; }
+  .mem { display: grid; grid-template-columns: auto repeat(var(--n), 64px); gap: 6px; align-items: center; margin-top: 12px; width: max-content; }
+  .mem .lbl, #dh .lbl { color: var(--muted); font: 13.5px var(--sans); padding-right: 6px; }
+  .cell { height: 38px; border: 1px solid var(--rule); border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 700 15px var(--sans); color: var(--muted); position: relative; }
+  .cell.has { color: #fff; border-color: transparent; }
+  .cell.w { outline: 3px solid var(--ink); outline-offset: 1px; }
+  .cell.r { outline: 2px dashed var(--ink); outline-offset: 1px; }
+  .cell small { position: absolute; top: -7px; right: -4px; font-size: 11px; background: var(--bg); border-radius: 8px; padding: 0 2px; }
+
+  .guide { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px 44px; align-items: start; }
+  .algos { min-width: 0; }
+  @media (max-width: 900px) { .guide { grid-template-columns: 1fr; } .controls .variant { margin-left: 0; } }
+  @media (max-width: 700px) {
+    main { padding: 24px 14px 52px; }
+    h1 { font-size: 27px; }
+    .sub { font-size: 16px; }
+    .narr { font-size: 17px; }
+    .tl { grid-template-columns: 138px 1fr; }
+    .card { padding-right: 4px; }
+    .card .top { gap: 4px; }
+    .card .btns button { padding: 1px 6px; font-size: 12px; }
+    .card .meta { font-size: 12.5px; }
+    .tabs { gap: 4px 18px; }
+  }
+  .algo { margin: 0; font-size: 16px; line-height: 1.6; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
+  #algoBody1, #algoBody2 { overflow-x: auto; }
+  .algo figcaption { padding: 5px 0; border-bottom: 1px solid var(--ink); }
+  .algo .decl { padding: 10px 0; border-bottom: 1px solid var(--ink); font-size: 15px; }
+  .algo .decl + .decl { border-top: none; }
+  .algo .ln { display: grid; grid-template-columns: 26px 1fr auto; align-items: baseline; border-radius: 2px; }
+  .algo .ln .no { color: var(--muted); font-size: 13px; text-align: right; padding-right: 10px; user-select: none; }
+  .algo .ln .code { white-space: nowrap; }
+  .algo .ln .marks { padding-left: 8px; min-width: 20px; }
+  .algo .ln.hl { background: var(--hl); }
+  .algo .ln.off .code { opacity: .35; }
+  .algo .cm { color: var(--muted); font-size: 14px; margin-left: 10px; }
+  .algo b { font-weight: 700; }
+  .pc { display: inline-block; font: 700 11px/1.5 var(--sans); background: var(--ink); color: var(--bg); border-radius: 8px; padding: 0 6px; margin-left: 3px; }
+  .pc.dim { background: transparent; color: var(--ink); border: 1px solid var(--ink); line-height: 1.3; }
+  .howto h3 { font: 600 14px var(--serif); font-variant: small-caps; letter-spacing: .08em; margin: 0 0 8px; }
+  .howto p { margin: 0 0 14px; font-size: 16px; }
+  .howto .gap { height: 16px; }
+  .sketch summary { cursor: pointer; margin-bottom: 8px; }
+  .algnote { color: var(--muted); font: 14px/1.5 var(--sans); margin: 8px 0 0; }
+  .stage { border: 1px solid var(--rule); border-radius: 10px; padding: 6px 22px 22px; margin-top: 18px; }
+  .stage > .sec { margin-top: 32px; }
+  button.link { border-color: transparent; background: none; color: var(--muted); padding: 5px 6px; }
+  button.link:hover:not(:disabled) { color: var(--ink); background: none; border-color: transparent; }
+  .more { display: inline-flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  @media (max-width: 700px) { .stage { padding: 4px 12px 14px; margin-left: -4px; margin-right: -4px; } }
+  .sketch summary h3 { display: inline; margin: 0; }
+  .tabs .tourbtn { margin-left: auto; color: var(--ink); font-weight: 600; }
+  .tour { border: 1px solid var(--ink); border-radius: 8px; padding: 10px 16px 12px; margin: 0 0 16px; background: var(--band); }
+  .tour .hd { font: 600 13px var(--sans); color: var(--muted); }
+  .tour p { margin: 4px 0 10px; font-size: 18px; line-height: 1.5; max-width: 860px; }
+  .tour .row { gap: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Obstruction-free consensus</h1>
+  <p class="sub">Processes try to agree on a value using only shared registers. Pick a scenario and step through every read and write. <a href="#algorithm" style="white-space:nowrap">Read the algorithm</a></p>
+  <p class="model" title="A step is either a process's next register operation or a crash. A crashed process takes no further steps, and the other processes cannot distinguish it from a slow one."><b>Model</b> asynchronous &nbsp;&middot;&nbsp; atomic read/write registers &nbsp;&middot;&nbsp; any number of crash failures</p>
+
+  <div class="stage">
+  <nav class="tabs" id="scen">
+    <button data-preset="livelock">Livelock</button>
+    <button data-preset="solo">Solo run</button>
+    <button data-preset="random">Random contention</button>
+    <button data-preset="late">Late joiner</button>
+    <button data-preset="crash">Crash</button>
+    <button id="tourBtn" class="tourbtn" title="A guided run that stops at the key moments">Walkthrough &#9656;</button>
+  </nav>
+  <p class="scendesc" id="scenDesc"></p>
+
+  <div class="controls">
+    <label>Scheduler
+      <select id="mode">
+        <option value="manual">Manual (Step and Crash buttons)</option>
+        <option value="round_robin">Lockstep (round-robin)</option>
+        <option value="random" selected>Random (weighted)</option>
+        <option value="solo">Solo (one process only)</option>
+        <option value="pattern">Repeat a pattern</option>
+      </select>
+    </label>
+    <label id="soloWrap" hidden>Run only <select id="soloProc"></select></label>
+    <label id="patWrap" hidden>Pattern <input id="pattern" type="text" value="0 1" size="14" placeholder="0 0 1 x2" spellcheck="false"></label>
+    <span id="weights" class="weights"></span>
+    <label class="variant"><input type="checkbox" id="opt" checked> Use registers <i>D</i> and <i>H</i></label>
+  </div>
+  <p class="hint" id="modeHelp"></p>
+
+  <section class="tlsec">
+    <div class="tour" id="tour" hidden role="region" aria-label="Walkthrough">
+      <div class="hd">Walkthrough &middot; <span id="tourPos"></span></div>
+      <p id="tourText"></p>
+      <div class="row"><button id="tourBack">&#9664; Back</button><button id="tourNext" class="primary">Next &#9654;</button><button id="tourExit" class="link">Exit</button></div>
+    </div>
+    <div class="status"><span>t = <b id="tnow">0</b></span> &nbsp;&middot;&nbsp; <span id="status"></span></div>
+    <div class="narr" id="narr"></div>
+    <div class="tlbar">
+      <button id="play" class="primary" title="Space">Play</button>
+      <button id="back" title="Back one step (Left arrow)">&#9664; Back</button>
+      <button id="stepBtn" title="Forward one step (Right arrow)">Step &#9654;</button>
+      <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Position in the execution">
+      <span id="scrubLabel"></span>
+      <button id="restart" title="Start over with the same setup">Restart</button>
+      <span class="sp"></span>
+      <label>Speed <input id="speed" type="range" min="1" max="60" value="8" style="width:80px"> <span id="speedv">8</span>/s</label>
+      <button id="moreBtn" class="link" aria-expanded="false" aria-controls="more">More &#9662;</button>
+      <span id="more" class="more" hidden>
+        <label>Zoom <input id="zoom" type="range" min="6" max="40" value="28" style="width:80px"></label>
+        <label>Pause at t = <input id="cap" type="number" value="3000" min="10" style="width:84px"></label>
+      </span>
+    </div>
+    <div class="hint" id="branchNote" hidden style="margin:0 0 10px"></div>
+    <div class="tl">
+      <div class="rail"><div class="axis-spacer"></div><div id="cards"></div></div>
+      <div class="scroll" id="scroll"><svg id="svg" height="96"></svg></div>
+    </div>
+    <div class="legend">
+      <span class="lg"><svg viewBox="-15 -15 30 30"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#0069A6"/><text y="4.5" fill="#fff">0</text></svg>write</span>
+      <span class="lg"><svg viewBox="-15 -15 30 30"><circle r="9.5" fill="#0069A6" fill-opacity=".16" stroke="#0069A6" stroke-width="2.5"/><text y="4.5" fill="var(--ink)">0</text></svg>read</span>
+      <span class="lg"><svg viewBox="-15 -15 30 30"><polygon points="0,-12 12,0 0,12 -12,0" fill="#0069A6"/><text y="4.5" fill="#fff">0</text></svg><i>D</i> or <i>H</i></span>
+      <span class="lg"><svg viewBox="-15 -15 30 30"><circle r="9.5" fill="var(--panel)" stroke="var(--muted)" stroke-width="2" stroke-dasharray="3 2"/><text y="4.5" fill="var(--muted)">&perp;</text></svg>empty (&perp;)</span>
+      <span class="lg"><svg viewBox="-17 -28 34 40" style="width:29.5px;height:34.7px;margin:-11px 0 3px"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#0069A6"/><text y="4.5" fill="#fff">0</text><text x="1" y="-15" fill="var(--ok)">&#10003;</text></svg>flag in <i>B</i> (&#10003; or &#10007;)</span>
+      <span class="lg"><svg viewBox="-18 -18 36 36" style="width:31px;height:31px;margin:-2.5px"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#0069A6"/><text y="4.5" fill="#fff">0</text><circle r="15" fill="none" stroke="var(--gold)" stroke-width="3"/></svg>decision</span>
+      <span class="lg"><svg viewBox="-15 -15 30 30"><path d="M-9-9L9 9M-9 9L9-9" stroke="var(--bad)" stroke-width="3" stroke-linecap="round"/></svg>crash</span>
+    </div>
+    <p class="legend-note">Shaded bands mark rounds, and the dashed vertical line marks the latest step. Click or tap a dot to inspect it. The line above the timeline then describes that step, its pseudocode line lights up, and for a read an arrow points back to the write it returned. Click it again, or click an empty spot, to go back to the latest step.</p>
+  </section>
+
+  <section class="sec">
+    <div class="row" style="margin-bottom:4px">
+      <h2 style="margin:0">Shared registers</h2>
+      <span class="row" style="gap:6px;flex-wrap:nowrap"><button id="rPrev" aria-label="Previous round">&#9664;</button><span id="rLabel" style="font:13px var(--sans);white-space:nowrap"></span><button id="rNext" aria-label="Next round">&#9654;</button></span>
+      <label><input type="checkbox" id="follow" checked> follow latest round</label>
+    </div>
+    <div class="row" id="dh" style="margin-top:10px;gap:8px"></div>
+    <div class="memwrap"><div class="mem" id="mem"></div></div>
+  </section>
+  </div>
+
+  <section class="sec">
+    <h2>Custom runs</h2>
+  <details class="setup">
+    <summary>Custom setup</summary>
+    <div class="row">
+      <label>Number of processes <select id="n"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+      <label>Random seed <input id="seed" type="number" value="1" min="0" style="width:70px"></label>
+    </div>
+    <div class="row" style="gap:8px 10px">
+      <span class="inlbl">Input value of each process <span style="font-weight:400">(what it proposes, 0&ndash;9)</span></span>
+      <span id="props" class="row" style="gap:8px"></span>
+    </div>
+    <div class="row"><button id="reset">Apply &amp; restart</button></div>
+  </details>
+  <details class="setup" id="schedBox">
+    <summary>Schedule: export, import, replay</summary>
+    <div class="hint" style="margin-top:10px">A schedule lists every action in order. <b>n</b> means p<i>n</i> takes a step and <b>x</b><i>n</i> means p<i>n</i> crashes. Export it to share an execution, or paste one in and press Load.</div>
+    <textarea id="schedText" rows="7" spellcheck="false" placeholder='{"inputs":[0,1],"optimizations":true,"seed":1,"schedule":"0 1 0 1 x1 0 0 0"}'></textarea>
+    <div class="row">
+      <button id="schedExport">Export current</button>
+      <button id="schedDownload">Download .json</button>
+      <button id="schedLoad">Load</button>
+      <span id="schedMsg" class="hint" style="margin:0"></span>
+    </div>
+  </details>
+  </section>
+
+  <section class="sec" id="algorithm">
+    <h2>The algorithm</h2>
+    <div class="guide">
+    <div class="algos">
+      <figure class="algo">
+        <figcaption><b>Algorithm 1</b> &nbsp;Obstruction-free consensus from commit-adopt objects, code for process <i>p<sub>i</sub></i></figcaption>
+        <div class="decl">
+          <b>Shared registers</b> (initially <i>&perp;</i>): <i>D</i> (decision) and <i>H</i> (round hint), both multi-writer; a commit-adopt object <i>CA<sub>r</sub></i> (Algorithm 2) for each round <i>r</i> = 1, 2, …
+          <i>H</i> = <i>&perp;</i> is read as (0, <i>&perp;</i>).
+          <span id="optNote" hidden><br><b>D and H are turned off.</b> The greyed lines are skipped, so each round is only a call to the commit-adopt object.</span>
+        </div>
+        <div id="algoBody1"></div>
+      </figure>
+      <p class="algnote">Tags like <span class="pc">p0</span> mark each process's next instruction. A faded <span class="pc dim">p0</span> on line 8 means that process is inside Algorithm 2.</p>
+      <figure class="algo" style="margin-top:28px">
+        <figcaption><b>Algorithm 2</b> &nbsp;Commit-adopt object <i>CA<sub>r</sub></i> <a href="#ref1">[1]</a>, code for process <i>p<sub>i</sub></i></figcaption>
+        <div class="decl">
+          <b>Specification.</b> <i>CA<sub>r</sub></i>.propose(<i>v</i>) returns (commit, <i>w</i>) or (adopt, <i>w</i>) such that<br>
+          &bull; <b>Validity:</b> <i>w</i> was proposed by some process.<br>
+          &bull; <b>Coherence:</b> if some process returns (commit, <i>w</i>), every process returns <i>w</i> (commit or adopt).<br>
+          &bull; <b>Convergence:</b> if all processes propose the same <i>v</i>, all return (commit, <i>v</i>).<br>
+          &bull; <b>Obstruction-freedom:</b> a process running alone returns (commit, <i>v</i>).
+        </div>
+        <div class="decl"><b>Shared registers</b> (initially <i>&perp;</i>): <i>A<sub>r</sub></i>[1..<i>n</i>], <i>B<sub>r</sub></i>[1..<i>n</i>], a fresh pair for each round <i>r</i>; <i>A<sub>r</sub></i>[<i>i</i>] and <i>B<sub>r</sub></i>[<i>i</i>] are written only by <i>p<sub>i</sub></i>.</div>
+        <div id="algoBody2"></div>
+      </figure>
+    </div>
+    <div class="howto">
+      <h3>Reading the diagram</h3>
+      <p>Each process has its own row, with time running left to right. A dot is one atomic register operation, placed at the step where the scheduler (or your Step button) chose that process. A red &#10005; marks a crash. The process takes no more steps, but the values it already wrote stay in the registers.</p>
+      <div class="gap"></div>
+      <details class="sketch">
+      <summary><h3>Sketch of correctness</h3></summary>
+      <p><b>Agreement.</b> Within a round, two processes cannot both be flagged &#10003; with different values. Each writes <i>A</i> before reading it, so whichever writes second sees the conflict. When a process commits <i>v</i>, every other process finishing that round either sees its &#10003; or already holds <i>v</i>, so all of them move on with <i>v</i> and later rounds can only commit <i>v</i>. <i>D</i> and <i>H</i> only pass along values that processes already hold, and a crash just stops a process, so neither changes this.</p>
+      <p><b>Validity.</b> A process only ever proposes its own input or a value it read from another process, so the decided value was always someone's input.</p>
+      <p><b>Termination.</b> A process that runs alone eventually reaches a round nobody else has written to. It sees no conflict there and commits. While processes keep interleaving, nothing forces a decision (see Livelock).</p>
+      </details>
+    </div>
+    </div>
+  </section>
+
+  <footer class="sec refs">
+    <details class="setup">
+      <summary>What is consensus?</summary>
+      <p class="aside">Each process starts with an input value and must eventually decide on one value. Every decision must be the same value (agreement), and that value must be one of the inputs (validity).</p>
+    </details>
+    <details class="setup">
+      <summary>Why only obstruction-free?</summary>
+      <p class="aside">For the consensus problem, no deterministic algorithm using read/write registers can guarantee that every correct process decides if even one process may crash <a href="#ref2">[2</a>, <a href="#ref3">3]</a>. Obstruction-freedom <a href="#ref4">[4]</a> therefore keeps agreement and validity in every execution and only guarantees that a process decides if it runs alone for long enough.</p>
+    </details>
+    <details class="setup" id="refsBox">
+    <summary>References</summary>
+    <ol>
+      <li id="ref1">E. Gafni. Round-by-round fault detectors: unifying synchrony and asynchrony. <i>Proc. ACM Symposium on Principles of Distributed Computing (PODC)</i>, 1998.</li>
+      <li id="ref2">M. J. Fischer, N. A. Lynch and M. S. Paterson. Impossibility of distributed consensus with one faulty process. <i>Journal of the ACM</i> 32(2), 1985.</li>
+      <li id="ref3">M. C. Loui and H. H. Abu-Amara. Memory requirements for agreement among unreliable asynchronous processes. <i>Advances in Computing Research</i> 4, 1987.</li>
+      <li id="ref4">M. Herlihy, V. Luchangco and M. Moir. Obstruction-free synchronization: double-ended queues as an example. <i>Proc. IEEE International Conference on Distributed Computing Systems (ICDCS)</i>, 2003.</li>
+    </ol>
+    </details>
+    <p class="byline">Made by <a href="https://toyos.dev">Guillermo Toyos-Marfurt</a>.</p>
+  </footer>
+</main>
+
+<script src="of_sim.wasm.js"></script>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const COLORS = ['#0069A6','#B34A00','#007356','#7B4FA8','#A83A62','#44697A','#7A6A12','#666666','#B33636','#1F7272'];
+const col = v => COLORS[v % COLORS.length];
+let DX = 28;
+const PAD = 14, AXIS_H = 26, ROW_H = 80;
+
+let wasm, enc = new TextEncoder(), dec = new TextDecoder();
+let n = 3, events = [], state = null, timer = null, lastProc = -1;
+let pinned = null;  // event selected by clicking or tapping its dot
+let setup = { proposals: [0, 1, 1], seed: 1, optimizations: true };
+let history = [];   // every action taken: { p, x } (x = crash)
+let cursor = 0;     // how many actions of `history` the simulator has applied
+let viewRound = 0;
+const $ = id => document.getElementById(id);
+
+// ---------- wasm glue ----------
+function passStr(s) {
+  const b = enc.encode(s), p = wasm.alloc(b.length);
+  new Uint8Array(wasm.memory.buffer, p, b.length).set(b);
+  return [p, b.length];
+}
+function readOut(len) { return dec.decode(new Uint8Array(wasm.memory.buffer, wasm.out_ptr(), len)); }
+function callJson(fn, obj) {
+  const [p, l] = passStr(JSON.stringify(obj));
+  const r = wasm[fn](p, l);
+  wasm.dealloc(p, l);
+  return r;
+}
+const evOf = l => (l ? JSON.parse(readOut(l)) : null);
+const simStep = i => evOf(wasm.sim_step(i));
+const simCrash = i => evOf(wasm.sim_crash(i));
+const simAuto = () => evOf(wasm.sim_auto_step());
+const simState = () => JSON.parse(readOut(wasm.sim_state()));
+const applyAction = a => (a.x ? simCrash(a.p) : simStep(a.p));
+
+// ---------- setup / controls ----------
+function buildProposalInputs(defaults) {
+  const box = $('props'); box.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const l = document.createElement('label');
+    l.innerHTML = `p${i} <input type="number" min="0" max="9" title="Value p${i} proposes" value="${defaults ? defaults[i] : i % 2}" data-i="${i}">`;
+    box.appendChild(l);
+  }
+}
+function proposals() { return [...document.querySelectorAll('#props input')].map(e => Math.max(0, Math.min(9, +e.value | 0))); }
+
+function buildSchedulerControls() {
+  const w = $('weights'); w.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const l = document.createElement('label');
+    l.innerHTML = `p${i} <input type="range" min="0" max="10" value="1" data-i="${i}"><span class="wv">1</span>`;
+    l.querySelector('input').addEventListener('input', e => { l.querySelector('.wv').textContent = e.target.value; applyScheduler(); });
+    w.appendChild(l);
+  }
+  const s = $('soloProc'); s.innerHTML = '';
+  for (let i = 0; i < n; i++) s.add(new Option('p' + i, i));
+  updateModeVisibility();
+}
+const MODE_HELP = {
+  manual: 'You pick every action with the Step and Crash buttons on the process cards.',
+  round_robin: 'Processes take turns, one operation each. With conflicting inputs this is the worst case.',
+  random: 'Each step goes to a randomly chosen running process. The sliders set how often each one is picked.',
+  solo: 'Only the selected process takes steps. This is the case where obstruction-freedom guarantees a decision.',
+  pattern: 'Repeats the sequence you type. N steps pN and xN crashes pN. For example "0 1" (lockstep), "0 0 1" or "x1 0".',
+};
+function updateModeVisibility() {
+  const m = $('mode').value;
+  $('weights').hidden = m !== 'random';
+  $('soloWrap').hidden = m !== 'solo';
+  $('patWrap').hidden = m !== 'pattern';
+  $('modeHelp').textContent = MODE_HELP[m];
+  if (m === 'manual') stop();
+  updateTransport();
+}
+function applyScheduler() {
+  const m = $('mode').value;
+  let sch = { kind: 'round_robin' };
+  if (m === 'random') sch = { kind: 'weighted', weights: [...document.querySelectorAll('#weights input')].map(e => +e.value) };
+  if (m === 'solo') sch = { kind: 'solo', proc: +$('soloProc').value };
+  if (m === 'pattern') sch = { kind: 'pattern', seq: $('pattern').value.split(/[\s,]+/).filter(Boolean) };
+  callJson('sim_set_scheduler', sch);
+}
+
+function reset() {
+  stop();
+  n = +$('n').value;
+  setup = { proposals: proposals(), seed: +$('seed').value || 0, optimizations: $('opt').checked };
+  callJson('sim_new', setup);
+  applyScheduler();
+  events = []; lastProc = -1; viewRound = 0; history = []; cursor = 0;
+  initTimeline();
+  $('narr').innerHTML = NARR_IDLE;
+  refresh();
+}
+
+// ---------- timeline (incremental SVG) ----------
+let gBands, gAxis, gLines, gGlyphs, gArrows, nowLine, bands, tickT, svg;
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const X = t => PAD + t * DX + DX / 2;
+const Y = p => AXIS_H + p * ROW_H + 42;
+const tickStep = () => (DX >= 24 ? 5 : DX >= 14 ? 10 : 50);
+
+function initTimeline() {
+  svg = $('svg'); svg.innerHTML = '';
+  svg.setAttribute('height', AXIS_H + n * ROW_H);
+  el('defs', {}, svg).innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker>`;
+  gBands = el('g', {}, svg); gAxis = el('g', {}, svg); gLines = el('g', {}, svg);
+  gGlyphs = el('g', {}, svg);
+  nowLine = el('line', { y1: AXIS_H, y2: AXIS_H + n * ROW_H, stroke: 'var(--ink)', 'stroke-opacity': 0.3, 'stroke-width': 1.5, 'stroke-dasharray': '3 3', 'pointer-events': 'none', visibility: 'hidden' }, svg);
+  gArrows = el('g', { 'pointer-events': 'none' }, svg);
+  bands = Array(n).fill(null); tickT = -1;
+  pinned = null; $('narr').classList.remove('pinned'); hlAlgo(null, false);
+  for (let p = 0; p < n; p++) {
+    if (p % 2) el('rect', { x: 0, y: AXIS_H + p * ROW_H, width: 4000, height: ROW_H, fill: 'var(--ink)', 'fill-opacity': 0.035, class: 'rowbg' }, gBands);
+    el('line', { x1: PAD, x2: PAD, y1: Y(p), y2: Y(p), stroke: 'var(--rule)', 'stroke-width': 2, class: 'pline', 'data-p': p }, gLines);
+    el('line', { x1: 0, x2: 4000, y1: AXIS_H + p * ROW_H, y2: AXIS_H + p * ROW_H, stroke: 'var(--line)', 'stroke-width': 1, class: 'sep' }, gLines);
+  }
+  sizeTimeline(0);
+  el('text', { id: 'emptyMsg', x: PAD + 12, y: AXIS_H + (n * ROW_H) / 2 + 4, 'font-size': 14, fill: 'var(--muted)' }, svg).textContent = 'Press Play or Space to start.';
+  $('cards').innerHTML = '';
+  for (let p = 0; p < n; p++) {
+    const c = document.createElement('div'); c.className = 'card'; c.id = 'card' + p;
+    c.innerHTML = `<div class="top"><span class="name">p${p}</span><span class="chip" data-chip></span><span class="btns"><button class="step" data-p="${p}">Step</button><button class="crash" data-p="${p}" title="Crash p${p} permanently">Crash</button></span></div><div class="meta" data-meta></div><div class="meta" data-next></div>`;
+    $('cards').appendChild(c);
+  }
+  document.querySelectorAll('.card .step').forEach(b => b.onclick = () => manualStep(+b.dataset.p));
+  document.querySelectorAll('.card .crash').forEach(b => b.onclick = () => manualCrash(+b.dataset.p));
+}
+function sizeTimeline(t) {
+  const w = Math.max($('scroll').clientWidth, PAD * 2 + (t + 2) * DX);
+  svg.setAttribute('width', w);
+  svg.querySelectorAll('.sep').forEach(s => s.setAttribute('x2', w));
+  svg.querySelectorAll('.rowbg').forEach(r => r.setAttribute('width', w));
+  svg.querySelectorAll('.pline').forEach(l => l.setAttribute('x2', w - PAD));
+  svg.querySelectorAll('.crashband').forEach(r => r.setAttribute('width', Math.max(0, w - +r.getAttribute('x'))));
+  const step = tickStep();
+  while (tickT < t + 20) { // axis ticks ahead of the cursor
+    tickT++;
+    if (tickT % step === 0) {
+      el('line', { x1: X(tickT), x2: X(tickT), y1: AXIS_H - 4, y2: AXIS_H, stroke: 'var(--muted)' }, gAxis);
+      const tx = el('text', { x: X(tickT), y: AXIS_H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)' }, gAxis);
+      tx.textContent = tickT;
+    }
+  }
+}
+
+function setNow(t) { const x = X(t); nowLine.setAttribute('x1', x); nowLine.setAttribute('x2', x); nowLine.setAttribute('visibility', 'visible'); }
+
+function drawCrash(e, x, y, small, anim) {
+  const g = el('g', { class: 'glyph' + (anim ? ' pop' : '') }, gGlyphs);
+  const s = small ? 5 : 9;
+  const st = { stroke: 'var(--bad)', 'stroke-width': 3, 'stroke-linecap': 'round' };
+  el('line', { x1: x - s, y1: y - s, x2: x + s, y2: y + s, ...st }, g);
+  el('line', { x1: x - s, y1: y + s, x2: x + s, y2: y - s, ...st }, g);
+  if (!small) el('text', { x, y: y + 28, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: 'var(--bad)' }, g).textContent = 'crash';
+  const bx = x - DX / 2;
+  el('rect', { x: bx, y: AXIS_H + e.proc * ROW_H + 2, width: Math.max(0, +svg.getAttribute('width') - bx), height: ROW_H - 4, fill: 'var(--bad)', 'fill-opacity': 0.08, class: 'crashband' }, gBands);
+  el('title', {}, g).textContent = `t=${e.t} · p${e.proc} crashes (round ${e.round + 1})`;
+  g.addEventListener('click', ev => { ev.stopPropagation(); togglePin(e); });
+}
+
+function drawEvent(e, anim = false) {
+  const em = document.getElementById('emptyMsg'); if (em) em.remove();
+  sizeTimeline(e.t);
+  setNow(e.t);
+  const x = X(e.t), y = Y(e.proc);
+  const small = DX < 18, K = small ? 0.5 : 1.1;
+  if (e.op === 'crash') return drawCrash(e, x, y, small, anim);
+
+  // round band for this process
+  let b = bands[e.proc];
+  if (!b || b.round !== e.round) {
+    const r = el('rect', { y: AXIS_H + e.proc * ROW_H + 8, height: ROW_H - 16, rx: 6, fill: e.round % 2 ? 'var(--band2)' : 'var(--band)' }, gBands);
+    const lab = el('text', { y: AXIS_H + e.proc * ROW_H + 69, 'font-size': 12, fill: 'var(--muted)' }, gBands);
+    lab.textContent = small ? '' : 'r' + (e.round + 1);
+    b = bands[e.proc] = { round: e.round, rect: r, lab, t0: e.t };
+    r.setAttribute('x', X(e.t) - DX / 2 + 1); lab.setAttribute('x', X(e.t) - DX / 2 + 5);
+  }
+  b.rect.setAttribute('width', (e.t - b.t0 + 1) * DX - 2);
+
+  const isWrite = e.op.startsWith('write'), kind = e.op.slice(e.op.indexOf('_') + 1); // a | b | d | h
+  const isB = kind === 'b', isShared = kind === 'd' || kind === 'h';
+  let val, flag = null, hr = null;
+  if (isWrite) { val = e.value; if (isB) flag = e.flag; if (kind === 'h') hr = e.hround; }
+  else if (isB) { if (e.seen) { val = e.seen.value; flag = e.seen.flag; } else val = null; }
+  else if (kind === 'h') { val = e.seen ? e.seen.value : null; hr = e.seen ? e.seen.round : null; }
+  else val = e.seen;
+
+  const g = el('g', { class: 'glyph' + (anim ? ' pop' : '') }, gGlyphs);
+  let txtFill = '#fff';
+  const common = { class: 'shape' };
+  if (val === null) {
+    Object.assign(common, { fill: 'var(--panel)', stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '3 2' });
+    txtFill = 'var(--muted)';
+  } else if (isWrite) {
+    Object.assign(common, { fill: col(val), stroke: 'none' });
+  } else {
+    Object.assign(common, { fill: col(val), 'fill-opacity': 0.16, stroke: col(val), 'stroke-width': small ? 1.8 : 2.5 });
+    txtFill = 'var(--ink)';
+  }
+  if (isShared) { const d = 12 * K; el('polygon', { points: `${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}`, ...common }, g); }
+  else if (isWrite) { const d = 9 * K; el('rect', { x: x - d, y: y - d, width: 2 * d, height: 2 * d, rx: 4 * K, ...common }, g); }
+  else el('circle', { cx: x, cy: y, r: 9.5 * K, ...common }, g);
+  if (!small) {
+    if (isShared) {
+      const tag = el('text', { x, y: y - 17, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--muted)' }, g);
+      tag.textContent = kind === 'd' ? 'D' : (hr === null ? 'H' : `H·r${hr + 1}`);
+    }
+    const txt = el('text', { x, y: y + 3.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: txtFill, 'pointer-events': 'none' }, g);
+    txt.textContent = val === null ? '⊥' : val;
+    if (flag !== null) {
+      const f = el('text', { x: x + 1, y: y - 15, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: flag ? 'var(--ok)' : 'var(--bad)' }, g);
+      f.textContent = flag ? '✓' : '✗';
+    }
+  }
+  if (e.outcome) {
+    const lab = (txt, dy, style) => { if (!small) el('text', { x, y: y + dy, 'text-anchor': 'middle', 'font-size': 12, ...style }, g).textContent = txt; };
+    if (e.outcome.kind === 'commit') {
+      el('circle', { cx: x, cy: y, r: 15 * K, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3 }, g);
+      lab('decide ' + e.outcome.value, 29, { 'font-weight': 700, fill: 'var(--gold)' });
+    } else if (e.outcome.kind === 'learn') {
+      const d = 18 * K;
+      el('polygon', { points: `${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}`, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3, 'stroke-dasharray': '4 3' }, g);
+      lab('decide ' + e.outcome.value + ' (via D)', 31, { 'font-weight': 700, fill: 'var(--gold)' });
+    } else if (e.outcome.kind === 'jump') {
+      const o = e.outcome;
+      lab(`jump r${o.from_round + 1}→r${o.to_round + 1}` + (o.old === o.new ? '' : ` (${o.old}→${o.new})`), 27, { 'font-size': 11, 'font-weight': 700, fill: 'var(--accent)' });
+    } else {
+      const { old, new: nw } = e.outcome;
+      lab(old === nw ? 'adopt ' + nw : `adopt ${old}→${nw}`, 27, { 'font-size': 11, fill: 'var(--muted)' });
+    }
+  }
+
+  const fmt = v => v === null || v === undefined ? '⊥' : v;
+  let what;
+  if (kind === 'd') what = isWrite ? `write D := ${e.value}` : `read D → ${fmt(e.seen)}`;
+  else if (kind === 'h') what = isWrite ? `write H := (r${e.hround + 1}, ${e.value})` : `read H → ${e.seen ? `(r${e.seen.round + 1}, ${e.seen.value})` : '⊥'}`;
+  else {
+    const reg = (isB ? 'B' : 'A') + (e.round + 1), tgt = isWrite ? e.proc : e.target;
+    what = isWrite
+      ? `write ${reg}[p${tgt}] := ${isB ? `(${e.flag ? '✓' : '✗'}, ${e.value})` : e.value}`
+      : `read ${reg}[p${tgt}] → ${val === null ? '⊥' : (isB ? `(${flag ? '✓' : '✗'}, ${val})` : val)}`;
+  }
+  const oc = e.outcome;
+  const ocText = !oc ? '' : { commit: `COMMIT ${oc.value}`, adopt: `ADOPT ${oc.new}`, learn: `DECIDE ${oc.value} via D`, jump: `JUMP to round ${oc.to_round + 1}, pref ${oc.new}` }[oc.kind];
+  el('title', {}, g).textContent = `t=${e.t} · p${e.proc} · ${what}` + (e.src != null ? ` (written at t=${e.src})` : '') + (oc ? ` · ${ocText}` : '');
+
+  g.addEventListener('mouseenter', () => showLinks(e, false));
+  g.addEventListener('mouseleave', restoreLinks);
+  g.addEventListener('click', ev => { ev.stopPropagation(); togglePin(e); });
+}
+
+// ---------- inspecting a dot (hover, or click / tap to pin) ----------
+function showLinks(e, pin) {
+  gArrows.innerHTML = '';
+  hlAlgo(OPKEY[e.op], true);
+  const x = X(e.t), y = Y(e.proc);
+  if (pin) el('circle', { cx: x, cy: y, r: 18, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '3 2' }, gArrows);
+  const s = e.src != null ? events[e.src] : null;
+  if (!s) return;
+  const x0 = X(s.t), y0 = Y(s.proc), mx = (x0 + x) / 2, my = (y0 + y) / 2;
+  const sgn = y0 === y ? -1 : 0;
+  el('path', {
+    d: `M${x0} ${y0} Q${mx} ${my + sgn * 34} ${x} ${y}`, fill: 'none', stroke: 'var(--accent)',
+    'stroke-width': 2, 'stroke-dasharray': '4 3', 'marker-end': 'url(#ah)',
+  }, gArrows);
+  el('circle', { cx: x0, cy: y0, r: 13, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2 }, gArrows);
+}
+function restoreLinks() {
+  gArrows.innerHTML = '';
+  hlAlgo(null, false);
+  if (pinned) showLinks(pinned, true);
+}
+const latestNarration = () => (cursor ? narrate(events[cursor - 1]) : NARR_IDLE);
+function togglePin(e) {
+  pinned = pinned && pinned.t === e.t ? null : e;
+  restoreLinks();
+  $('narr').classList.toggle('pinned', !!pinned);
+  $('narr').innerHTML = pinned ? narrate(pinned) : latestNarration();
+}
+function unpin() {
+  if (!pinned) return;
+  pinned = null;
+  $('narr').classList.remove('pinned');
+  restoreLinks();
+}
+
+function redrawTimeline() {
+  initTimeline();
+  events.forEach(e => drawEvent(e));
+  if (!events.length) return;
+  reveal(events.length - 1);
+}
+function reveal(t) {
+  const sc = $('scroll'), x = X(t);
+  if (x < sc.scrollLeft + 40 || x > sc.scrollLeft + sc.clientWidth - 40) sc.scrollLeft = Math.max(0, x - sc.clientWidth * 0.6);
+}
+
+// ---------- stepping, history, rewind ----------
+function ingest(e) {
+  if (!e) return false;
+  events[e.t] = e; lastProc = e.proc;
+  unpin();
+  drawEvent(e, true);
+  $('narr').innerHTML = narrate(e);
+  const sc = $('scroll');
+  if (sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 3 * DX - 40) sc.scrollLeft = sc.scrollWidth;
+  return true;
+}
+function commitAction(a, e) {
+  if (!e) return false;
+  if (cursor < history.length) history.length = cursor; // taking a new action discards the later steps
+  history.push(a); cursor = history.length;
+  ingest(e);
+  return true;
+}
+function manualStep(p) { tourEnd(); if (commitAction({ p, x: false }, simStep(p))) refresh(); }
+function manualCrash(p) { tourEnd(); if (commitAction({ p, x: true }, simCrash(p))) refresh(); }
+const capValue = () => Math.max(1, +$('cap').value || 3000);
+function autoStep() {
+  if (state && state.t >= capValue()) { stop(); refresh(); return; }
+  const e = simAuto();
+  if (!e) { stop(); refresh(); return; }
+  commitAction({ p: e.proc, x: e.op === 'crash' }, e);
+  refresh();
+}
+function rebuildTo(k) {
+  callJson('sim_new', setup);
+  applyScheduler();
+  events = []; lastProc = -1;
+  initTimeline();
+  for (let i = 0; i < k; i++) {
+    const e = applyAction(history[i]);
+    if (!e) break;
+    events[e.t] = e; lastProc = e.proc;
+    drawEvent(e);
+  }
+  cursor = events.length;
+  $('narr').innerHTML = latestNarration();
+  if (cursor) reveal(cursor - 1);
+  refresh();
+}
+function goto(k) {
+  k = Math.max(0, Math.min(history.length, k));
+  if (k === cursor) return;
+  if (k === cursor + 1) {
+    const e = applyAction(history[cursor]);
+    cursor = k;
+    ingest(e);
+    refresh();
+    return;
+  }
+  rebuildTo(k);
+}
+function seek(k) { stop(); goto(k); }
+
+// One step forward: replay the recorded history first, then ask the scheduler for new steps.
+function tick() {
+  if (cursor < history.length) goto(cursor + 1);
+  else if ($('mode').value === 'manual') stop();
+  else autoStep();
+}
+function stepOnce() { stop(); tick(); }
+function stop() {
+  if (timer) { clearInterval(timer); timer = null; }
+  $('play').textContent = 'Play';
+}
+function play() {
+  if (timer) return stop();
+  if (cursor >= history.length && state && state.all_done) goto(0); // finished run: play it again from the start
+  if (cursor >= history.length && $('mode').value === 'manual') return;
+  $('play').textContent = 'Pause';
+  timer = setInterval(tick, 1000 / +$('speed').value);
+}
+function updateTransport() {
+  const manual = $('mode').value === 'manual', total = history.length, atEnd = cursor >= total;
+  const done = !!(state && state.all_done);
+  $('back').disabled = cursor === 0;
+  $('stepBtn').disabled = atEnd && (manual || done);
+  $('play').disabled = !timer && atEnd && manual && !done;
+  if (!timer) $('play').textContent = atEnd && done && total ? 'Replay' : 'Play';
+  $('scrub').max = total; $('scrub').value = cursor;
+  $('scrubLabel').textContent = `step ${cursor} / ${total}`;
+}
+
+// ---------- schedule export / import ----------
+const schedString = () => history.map(a => (a.x ? 'x' : '') + a.p).join(' ');
+const schedMsg = t => { $('schedMsg').textContent = t; };
+function scheduleJson() {
+  return JSON.stringify({ inputs: setup.proposals, optimizations: setup.optimizations, seed: setup.seed, schedule: schedString() }, null, 2);
+}
+function exportSchedule() {
+  const txt = scheduleJson();
+  $('schedText').value = txt;
+  const done = () => schedMsg(`Exported ${history.length} actions and copied to the clipboard.`);
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, () => schedMsg(`Exported ${history.length} actions.`));
+  else schedMsg(`Exported ${history.length} actions.`);
+}
+function downloadSchedule() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([scheduleJson()], { type: 'application/json' }));
+  a.download = 'schedule.json'; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function loadSchedule() {
+  let j;
+  try { j = JSON.parse($('schedText').value); } catch { return schedMsg('That is not valid JSON.'); }
+  const inputs = j.inputs;
+  if (!Array.isArray(inputs) || inputs.length < 2 || inputs.length > 10 || inputs.some(v => !Number.isInteger(v) || v < 0 || v > 9))
+    return schedMsg('"inputs" must be a list of 2 to 10 integers between 0 and 9.');
+  $('n').value = inputs.length; n = inputs.length;
+  buildProposalInputs(inputs); buildSchedulerControls();
+  $('opt').checked = j.optimizations !== false;
+  $('seed').value = Number.isInteger(j.seed) ? j.seed : 1;
+  reset(); setActive(null);
+  const acts = []; let skipped = 0;
+  for (const tok of String(j.schedule || '').split(/[\s,]+/).filter(Boolean)) {
+    const x = /^x/i.test(tok), p = parseInt(tok.replace(/^x/i, ''), 10);
+    const e = Number.isNaN(p) ? null : (x ? simCrash(p) : simStep(p));
+    if (e) acts.push({ p, x }); else skipped++;
+  }
+  history = acts;
+  rebuildTo(acts.length);
+  schedMsg(`Loaded ${acts.length} actions` + (skipped ? ` (${skipped} skipped because they were invalid or named a process that had already finished or crashed)` : '') + '. Use Back or the slider to move through it.');
+}
+
+// ---------- state view ----------
+function refresh() {
+  state = simState();
+  $('tnow').textContent = state.t;
+  const crashedCount = state.procs.filter(p => p.crashed).length;
+  for (let p = 0; p < n; p++) {
+    const pr = state.procs[p], c = $('card' + p);
+    c.classList.toggle('active', p === lastProc);
+    c.classList.toggle('done', pr.decided != null);
+    c.classList.toggle('crashed', pr.crashed);
+    const chip = c.querySelector('[data-chip]'); chip.style.background = col(pr.pref); chip.textContent = pr.pref;
+    const fin = pr.pending.op === 'done' || pr.crashed;
+    c.querySelector('.step').disabled = fin;
+    c.querySelector('.crash').disabled = fin;
+    c.querySelector('[data-meta]').innerHTML = pr.crashed
+      ? `crashed in round ${pr.round + 1}` + (pr.decided != null ? ` (had decided ${pr.decided})` : '')
+      : (pr.decided != null ? `<b>decided ${pr.decided}</b> in round ${pr.round + 1}` : `round ${pr.round + 1}`);
+    c.querySelector('[data-next]').textContent = pr.crashed ? 'no further steps' : (pr.pending.op === 'done' ? 'finished' : 'next: ' + pendingText(pr));
+  }
+  const st = $('status');
+  const dec = state.procs.filter(p => p.decided != null);
+  const crashNote = crashedCount ? ` · ${crashedCount} crashed` : '';
+  if (state.all_done && dec.length) st.innerHTML = `all done: decided <b class="${state.agreement ? 'ok' : 'bad'}">${dec[0].decided}${state.agreement ? ' ✓ agreement' : ' ✗ DISAGREEMENT'}</b>${crashNote}`;
+  else if (state.all_done) st.textContent = `all processes stopped without deciding${crashNote}`;
+  else st.textContent = `${dec.length}/${n} decided${crashNote}`;
+  const maxR = Math.max(...state.procs.map(p => p.round));
+  if (!state.all_done && dec.length === 0 && maxR >= 6) st.innerHTML += ` &middot; <span class="warn">Round ${maxR + 1} and no decision yet. The processes keep adopting each other's values, and obstruction-freedom only guarantees that a process running alone will decide (see Solo run).</span>`;
+  if (!state.all_done && state.t >= capValue()) st.innerHTML += ` &middot; <span class="warn">Paused at the step limit; raise "Pause at t" to continue.</span>`;
+  if (state.all_done) stop();
+
+  // timeline toolbar
+  updateTransport();
+  const total = history.length, later = total - cursor;
+  const bn = $('branchNote');
+  bn.hidden = cursor >= total || tourI >= 0;
+  bn.textContent = `Showing step ${cursor} of ${total}. Play and Step replay the recorded run from here. A Step or Crash on a process card instead discards the ${later} later step${later === 1 ? '' : 's'} (export the schedule first to keep them).`;
+
+  applyOptView();
+  renderMem();
+  updateAlgoMarks();
+}
+function applyOptView() {
+  const off = !setup.optimizations;
+  ['d', 'h', 'wh', 'wd'].forEach(k => document.querySelectorAll(`#algorithm .ln[data-key="${k}"]`).forEach(l => l.classList.toggle('off', off)));
+  $('optNote').hidden = !off;
+  $('opt').parentElement.title = 'D (decision) is written by a process after it commits, so the others can return as soon as they read it. H (round hint) stores a round number and a preference, so a process in an earlier round can skip ahead. Untick to run only the commit-adopt rounds.';
+  $('dh').hidden = off;
+}
+function pendingText(pr) {
+  const r = pr.round + 1, o = pr.pending;
+  switch (o.op) {
+    case 'read_d': return 'read D';
+    case 'read_h': return 'read H';
+    case 'write_h': return 'write H';
+    case 'write_d': return 'write D';
+    case 'write_a': return `write A${r}[self]`;
+    case 'read_a': return `read A${r}[p${o.target}]`;
+    case 'write_b': return `write B${r}[self]`;
+    case 'read_b': return `read B${r}[p${o.target}]`;
+  }
+  return '';
+}
+
+// ---------- pseudocode ----------
+// [level, html, key (highlight group), chipHere, isCallLine]
+const AC_ALGO = [
+  [0, '<b>procedure</b> <i>CA<sub>r</sub></i>.propose(<i>v</i>)'],
+  [1, '<i>A<sub>r</sub></i>[<i>i</i>].<b>write</b>(<i>v</i>)', 'wa', true],
+  [1, '<i>flag</i> &larr; <b>true</b>', 'ra'],
+  [1, '<b>for each</b> <i>j</i> &ne; <i>i</i> <b>do</b>', 'ra'],
+  [2, '<i>a</i> &larr; <i>A<sub>r</sub></i>[<i>j</i>].<b>read</b>(); &nbsp;<b>if</b> <i>a</i> &notin; {<i>&perp;</i>, <i>v</i>} <b>then</b> <i>flag</i> &larr; <b>false</b><span class="cm">&#9655; conflict seen</span>', 'ra', true],
+  [1, '<i>B<sub>r</sub></i>[<i>i</i>].<b>write</b>(<i>flag</i>, <i>v</i>)', 'wb', true],
+  [1, '<i>commit</i> &larr; <i>flag</i>; &nbsp;<i>w</i> &larr; <i>v</i>', 'rb'],
+  [1, '<b>for each</b> <i>j</i> &ne; <i>i</i> <b>do</b>', 'rb'],
+  [2, '<i>b</i> &larr; <i>B<sub>r</sub></i>[<i>j</i>].<b>read</b>()', 'rb', true],
+  [2, '<b>if</b> <i>b</i> &ne; <i>&perp;</i> &and; <i>b</i>.<i>flag</i> <b>then</b> <i>w</i> &larr; <i>b</i>.<i>val</i><span class="cm">&#9655; adopt a flagged value</span>', 'rb'],
+  [2, '<b>else if</b> <i>b</i> &ne; <i>&perp;</i> <b>then</b> <i>commit</i> &larr; <b>false</b>', 'rb'],
+  [1, '<b>if</b> <i>commit</i> <b>then return</b> (commit, <i>w</i>)', 'rb'],
+  [1, '<b>else return</b> (adopt, <i>w</i>)', 'rb'],
+];
+const CONS_ALGO = [
+  [0, '<b>procedure</b> propose(<i>v</i>)'],
+  [1, '<i>pref</i> &larr; <i>v</i>; &nbsp;<i>r</i> &larr; 1'],
+  [1, '<b>loop</b>'],
+  [2, '<i>d</i> &larr; <i>D</i>.<b>read</b>()', 'd', true],
+  [2, '<b>if</b> <i>d</i> &ne; <i>&perp;</i> <b>then return</b> <i>d</i><span class="cm">&#9655; learn a decision</span>', 'd'],
+  [2, '(<i>r&prime;</i>, <i>w</i>) &larr; <i>H</i>.<b>read</b>()', 'h', true],
+  [2, '<b>if</b> <i>r&prime;</i> &gt; <i>r</i> <b>then</b> (<i>r</i>, <i>pref</i>) &larr; (<i>r&prime;</i>, <i>w</i>)<span class="cm">&#9655; catch up to a later round</span>', 'h'],
+  [2, '<b>else if</b> <i>r&prime;</i> &lt; <i>r</i> <b>then</b> <i>H</i>.<b>write</b>(<i>r</i>, <i>pref</i>)<span class="cm">&#9655; publish my round</span>', 'wh', true],
+  [2, '(<i>status</i>, <i>pref</i>) &larr; <i>CA<sub>r</sub></i>.propose(<i>pref</i>)<span class="cm">&#9655; Algorithm 2</span>', null, false, true],
+  [2, '<b>if</b> <i>status</i> = commit <b>then</b>'],
+  [3, '<i>D</i>.<b>write</b>(<i>pref</i>)<span class="cm">&#9655; announce the decision</span>', 'wd', true],
+  [3, '<b>return</b> <i>pref</i><span class="cm">&#9655; decide</span>'],
+  [2, '<i>r</i> &larr; <i>r</i> + 1<span class="cm">&#9655; adopted <i>pref</i>, next round</span>'],
+];
+const LINEOF = {};
+const OPKEY = { read_d: 'd', read_h: 'h', write_h: 'wh', write_a: 'wa', read_a: 'ra', write_b: 'wb', read_b: 'rb', write_d: 'wd' };
+const AC_KEYS = new Set(['wa', 'ra', 'wb', 'rb']);
+
+function renderAlgo() {
+  [[CONS_ALGO, 'algoBody1', 1], [AC_ALGO, 'algoBody2', 2]].forEach(([lines, id, a]) => {
+    const box = $(id); box.innerHTML = '';
+    let num = 0;
+    lines.forEach(([lvl, html, key, chip, call], idx) => {
+      const d = document.createElement('div'); d.className = 'ln';
+      if (key) d.dataset.key = key;
+      if (chip) d.dataset.chip = key;
+      if (call) d.dataset.call = '1';
+      d.innerHTML = `<span class="no">${idx === 0 ? '' : ++num}</span><span class="code" style="padding-left:${lvl * 1.5}em">${html}</span><span class="marks"></span>`;
+      if (chip) LINEOF[key] = `Alg. ${a}, line ${num}`;
+      box.appendChild(d);
+    });
+  });
+}
+function hlAlgo(key, on) {
+  const inAC = AC_KEYS.has(key);
+  document.querySelectorAll('#algorithm .ln').forEach(l => l.classList.toggle('hl', !!(on && key) && (l.dataset.key === key || (inAC && !!l.dataset.call))));
+}
+function updateAlgoMarks() {
+  document.querySelectorAll('#algorithm .marks').forEach(m => m.innerHTML = '');
+  if (!state) return;
+  state.procs.forEach((pr, p) => {
+    const key = OPKEY[pr.pending.op];
+    if (!key) return;
+    const line = document.querySelector(`#algorithm .ln[data-chip="${key}"] .marks`);
+    if (line) line.insertAdjacentHTML('beforeend', `<span class="pc">p${p}</span>`);
+    if (AC_KEYS.has(key)) document.querySelector('#algorithm .ln[data-call] .marks').insertAdjacentHTML('beforeend', `<span class="pc dim">p${p}</span>`);
+  });
+}
+
+// ---------- plain-English narration ----------
+function prefOf(e) {
+  for (let t = e.t - 1; t >= 0; t--) {
+    const x = events[t];
+    if (x && x.proc === e.proc && x.round === e.round && x.op === 'write_a') return x.value;
+  }
+  return null;
+}
+function narrate(e) {
+  const R = e.round + 1, p = `<b>p${e.proc}</b>`, ln = LINEOF[OPKEY[e.op]];
+  const ok = '&#10003;', no = '&#10007;';
+  let s = '';
+  switch (e.op) {
+    case 'crash': s = `${p} <b style="color:var(--bad)">crashes</b> in round ${R}. It takes no more steps, and the values it wrote stay in the registers.`; break;
+    case 'read_d': s = e.seen === null ? `${p} reads <i>D</i> and finds it empty, so no decision has been announced yet.`
+      : `${p} reads <i>D</i> = ${e.seen}, so it decides <b>${e.seen}</b> and returns.`; break;
+    case 'read_h':
+      if (!e.seen) s = `${p} reads <i>H</i> and finds it empty.`;
+      else if (e.outcome && e.outcome.kind === 'jump') s = `${p} reads <i>H</i> = (round ${e.seen.round + 1}, ${e.seen.value}). That is ahead of its round ${R}, so it <b>jumps</b> to round ${e.seen.round + 1} with preference ${e.seen.value}.`;
+      else s = `${p} reads <i>H</i> = (round ${e.seen.round + 1}, ${e.seen.value}). That is not ahead of round ${R}, so it stays where it is.`;
+      break;
+    case 'write_h': s = `${p} writes (round ${R}, ${e.value}) to <i>H</i> so that processes in earlier rounds can skip ahead.`; break;
+    case 'write_a': s = `In round ${R}, ${p} proposes <b>${e.value}</b> by writing it to <i>A${R}</i>[p${e.proc}].`; break;
+    case 'read_a': {
+      const pf = prefOf(e);
+      s = e.seen === null ? `${p} reads <i>A${R}</i>[p${e.target}] and finds it empty, because p${e.target} has not proposed in this round yet.`
+        : (pf !== null && e.seen !== pf
+          ? `${p} reads <i>A${R}</i>[p${e.target}] = ${e.seen}, which differs from its own ${pf}. That is a <b>conflict</b>, so its flag will be ${no}.`
+          : `${p} reads <i>A${R}</i>[p${e.target}] = ${e.seen}, the same value as its own.`);
+      break;
+    }
+    case 'write_b': s = `${p} writes (${e.flag ? ok : no}, ${e.value}) to <i>B${R}</i>[p${e.proc}] because it ` + (e.flag ? 'saw no conflict.' : 'saw a conflict.'); break;
+    case 'read_b': s = `${p} reads <i>B${R}</i>[p${e.target}] = ${e.seen ? `(${e.seen.flag ? ok : no}, ${e.seen.value})` : '&perp;'}.`; break;
+    case 'write_d': s = `${p} writes its decision <b>${e.value}</b> to <i>D</i>, where the other processes will read it.`; break;
+  }
+  const oc = e.outcome;
+  if (oc && oc.kind === 'commit') s += setup.optimizations ? ` Every flag is ${ok}, so it <b>commits ${oc.value}</b>.` : ` Every flag is ${ok}, so it <b>commits ${oc.value}</b> and decides.`;
+  if (oc && oc.kind === 'adopt') s += oc.old === oc.new ? ` Not every flag is ${ok}, so it keeps ${oc.new} and moves to round ${R + 1}.` : ` Not every flag is ${ok}, so it <b>adopts ${oc.new}</b> and moves to round ${R + 1}.`;
+  return `<b style="color:var(--muted)">t=${e.t}</b> &nbsp;${s}` + (ln ? `<span class="lnref">&#9655; ${ln}</span>` : '');
+}
+const NARR_IDLE = 'Press Play to run, or Step to go one operation at a time. Each step is described here.';
+
+// ---------- registers panel ----------
+function renderMem() {
+  const R = state.a.length;
+  if ($('follow').checked) viewRound = R - 1;
+  viewRound = Math.max(0, Math.min(R - 1, viewRound));
+  $('rLabel').textContent = `round ${viewRound + 1} of ${R}`;
+  const m = $('mem'); m.style.setProperty('--n', n); m.innerHTML = '';
+  const last = events[events.length - 1];
+  const lastKind = last ? last.op.slice(last.op.indexOf('_') + 1) : '';
+  const lastW = last ? last.op.startsWith('write') : false;
+  const hl = (kind, i) => {
+    if (!last || last.round !== viewRound || lastKind !== kind) return '';
+    return (lastW ? last.proc : last.target) === i ? (lastW ? ' w' : ' r') : '';
+  };
+  const dh = $('dh'); dh.innerHTML = '';
+  const shared = (name, v, text, k) => {
+    const lab = document.createElement('span'); lab.className = 'lbl'; lab.textContent = name; dh.appendChild(lab);
+    const c = document.createElement('div'); c.style.minWidth = '64px'; c.style.padding = '0 8px';
+    c.className = 'cell' + (v ? ' has' : '') + (lastKind === k ? (lastW ? ' w' : ' r') : '');
+    if (v) c.style.background = col(v.value);
+    c.textContent = text; dh.appendChild(c);
+  };
+  shared('D (decision)', state.d === null ? null : { value: state.d }, state.d === null ? '⊥' : state.d, 'd');
+  shared('H (round hint)', state.h, state.h ? `r${state.h.round + 1} · ${state.h.value}` : '⊥', 'h');
+  for (const kind of ['a', 'b']) {
+    const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = kind.toUpperCase() + (viewRound + 1); m.appendChild(lbl);
+    for (let i = 0; i < n; i++) {
+      const v = state[kind][viewRound][i], c = document.createElement('div');
+      c.title = `${kind.toUpperCase()}${viewRound + 1}[p${i}], written only by p${i}`;
+      if (v === null) { c.className = 'cell' + hl(kind, i); c.textContent = '⊥'; }
+      else {
+        const val = kind === 'a' ? v : v.value;
+        c.className = 'cell has' + hl(kind, i); c.style.background = col(val); c.textContent = val;
+        if (kind === 'b') { const s = document.createElement('small'); s.textContent = v.flag ? '✓' : '✗'; s.style.color = v.flag ? 'var(--ok)' : 'var(--bad)'; c.appendChild(s); }
+      }
+      m.appendChild(c);
+    }
+  }
+}
+
+// ---------- scenarios ----------
+const PRESETS = {
+  livelock: { n: 2, props: [0, 1], mode: 'round_robin' },
+  solo:     { n: 2, props: [0, 1], mode: 'solo' },
+  random:   { n: 3, props: [0, 1, 1], mode: 'random' },
+  late:     { n: 3, props: [0, 1, 1], mode: 'random', weights: [1, 1, 0], opt: true },
+  crash:    { n: 3, props: [0, 1, 1], mode: 'pattern', pattern: '0 1 2 0 1 2 0 1 2 0 1 2 0 1 2 0 1 2 x0 1 2', manual: false },
+};
+const SCEN_DESC = {
+  livelock: 'Two processes with different inputs alternate one step at a time. In every round each one sees the other\'s value, so neither ever commits.',
+  solo: 'One process runs alone and decides in a single round.',
+  random: 'Three processes under the random scheduler. They usually decide within a few rounds.',
+  late: 'p2 gets no steps until p0 and p1 have decided. It then reads the decision from D.',
+  crash: 'Three processes take turns until p0 crashes partway through. p1 and p2 still decide the same value.',
+};
+function setActive(name) {
+  document.querySelectorAll('#scen button').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
+  $('scenDesc').textContent = SCEN_DESC[name] || 'Custom setup. Pick a scheduler and press Play.';
+}
+function preset(name) {
+  tourEnd();
+  const P = PRESETS[name];
+  $('n').value = P.n; n = P.n; buildProposalInputs(P.props); buildSchedulerControls();
+  $('mode').value = P.mode;
+  if (P.pattern) $('pattern').value = P.pattern;
+  if (P.opt !== undefined) $('opt').checked = P.opt;
+  if (P.weights) document.querySelectorAll('#weights input').forEach((inp, i) => { inp.value = P.weights[i]; inp.parentElement.querySelector('.wv').textContent = P.weights[i]; });
+  updateModeVisibility(); reset(); setActive(name);
+  if (P.mode !== 'manual') play();
+}
+
+// ---------- walkthrough ----------
+const ok_ = '&#10003;', no_ = '&#10007;';
+const TOUR_RUNS = [
+  { props: [0, 1], sched: '0 0 0 0 0 0 1 1 1 1 0 0 1 1 1' },
+  { props: [0, 1], sched: '0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1 1 1 0' },
+];
+const TOUR = [
+  [0, 0, 'Two processes: <b>p0</b> proposes 0, <b>p1</b> proposes 1. Each row is a process, each dot one read or write. The line above the timeline describes the latest step.'],
+  [0, 3, 'p0 checks <i>D</i> (no decision yet) and <i>H</i>, then posts its round in <i>H</i>. These are shortcuts; the real work is the commit-adopt object of each round.'],
+  [0, 4, 'Commit-adopt, round 1. p0 writes its value 0 to <i>A1</i>[p0].'],
+  [0, 5, 'It reads <i>A1</i>[p1]: empty. No conflicting value, so its flag stays ' + ok_ + '.'],
+  [0, 6, 'p0 writes (' + ok_ + ', 0) to <i>B1</i>: &ldquo;I saw no conflict.&rdquo;'],
+  [0, 10, 'Now p1 runs. It writes 1 to <i>A1</i> and reads p0&rsquo;s 0: a <b>conflict</b>. Its flag will be ' + no_ + '.'],
+  [0, 12, 'p0 reads <i>B1</i>[p1]: still empty. Every flag it saw is ' + ok_ + ', so p0 <b>commits 0</b> and announces it in <i>D</i>.'],
+  [0, 14, 'p1 writes (' + no_ + ', 1) but reads p0&rsquo;s (' + ok_ + ', 0), so it <b>adopts 0</b>. This is coherence: once someone commits <i>v</i>, everyone leaves the round with <i>v</i>.'],
+  [0, 15, 'In round 2, p1 finds 0 in <i>D</i> and decides 0. <b>Agreement.</b>'],
+  [1, 8, 'Same inputs, but now the scheduler alternates p0, p1, p0, &hellip; Both have written their value to <i>A1</i>.'],
+  [1, 10, 'Each reads the other&rsquo;s value: both see a conflict.'],
+  [1, 14, 'Both flags are ' + no_ + ', so nobody commits. Each keeps its own value and moves to round 2.'],
+  [1, 28, 'Round 2 is an exact repeat. Lockstep can go on forever without a decision: no algorithm from registers avoids every such run <a href="#ref2">[2]</a><a href="#ref3">[3]</a>.'],
+  [1, 36, 'Now p0 pauses and p1 runs <b>alone</b>. It sees no conflict, commits 1 and writes it to <i>D</i>. That is obstruction-freedom: a process that runs alone decides.'],
+  [1, 37, 'p0 resumes, reads 1 in <i>D</i> and decides 1. <b>Agreement</b> again. Your turn: pick a scenario above, or press Step on a process card.'],
+];
+let tourI = -1, tourRun = -1, tourAnim = null;
+function tourLoad(r) {
+  const R = TOUR_RUNS[r];
+  $('n').value = R.props.length; n = R.props.length;
+  buildProposalInputs(R.props); buildSchedulerControls();
+  $('opt').checked = true; $('mode').value = 'manual'; updateModeVisibility();
+  reset();
+  history = R.sched.split(' ').map(t => ({ p: +t, x: false }));
+  rebuildTo(0);
+  tourRun = r;
+}
+function tourMove(k) {
+  if (tourAnim) { clearInterval(tourAnim); tourAnim = null; }
+  stop();
+  if (k > cursor && k - cursor <= 14) {
+    tourAnim = setInterval(() => { if (cursor >= k) { clearInterval(tourAnim); tourAnim = null; } else goto(cursor + 1); }, 200);
+  } else seek(k);
+}
+function tourShow(i) {
+  tourI = i;
+  const [r, k, text] = TOUR[i];
+  if (r !== tourRun) tourLoad(r);
+  tourMove(k);
+  $('tourPos').textContent = `${i + 1} / ${TOUR.length}`;
+  $('tourText').innerHTML = text;
+  $('tourBack').disabled = i === 0;
+  $('tourNext').innerHTML = i === TOUR.length - 1 ? 'Finish' : 'Next &#9654;';
+}
+function tourStart() {
+  setActive(null);
+  $('scenDesc').textContent = 'Guided run. Next and Back move between stops; Exit leaves the run here for you to explore.';
+  $('tour').hidden = false;
+  tourRun = -1; tourShow(0);
+}
+function tourEnd() {
+  if (tourI < 0) return;
+  if (tourAnim) { clearInterval(tourAnim); tourAnim = null; }
+  tourI = -1; tourRun = -1;
+  $('tour').hidden = true;
+  refresh();
+}
+const tourNext = () => (tourI === TOUR.length - 1 ? tourEnd() : tourShow(tourI + 1));
+const tourBack = () => { if (tourI > 0) tourShow(tourI - 1); };
+
+// ---------- boot ----------
+async function boot() {
+  const bin = Uint8Array.from(atob(window.OF_WASM_B64), c => c.charCodeAt(0));
+  wasm = (await WebAssembly.instantiate(bin, {})).instance.exports;
+  renderAlgo();
+  buildProposalInputs([0, 1, 1]); buildSchedulerControls();
+  $('n').onchange = () => { tourEnd(); n = +$('n').value; buildProposalInputs(); buildSchedulerControls(); reset(); };
+  $('reset').onclick = () => { tourEnd(); setActive(null); reset(); };
+  $('restart').onclick = () => { tourEnd(); reset(); };
+  $('opt').onchange = () => { tourEnd(); setActive(null); reset(); };
+  $('mode').onchange = () => { tourEnd(); updateModeVisibility(); applyScheduler(); };
+  $('soloProc').onchange = applyScheduler;
+  $('pattern').oninput = applyScheduler;
+  $('play').onclick = play;
+  $('tourBtn').onclick = tourStart;
+  $('tourNext').onclick = tourNext;
+  $('tourBack').onclick = tourBack;
+  $('tourExit').onclick = tourEnd;
+  $('stepBtn').onclick = stepOnce;
+  $('speed').oninput = () => { $('speedv').textContent = $('speed').value; if (timer) { stop(); play(); } };
+  $('svg').addEventListener('click', () => { if (pinned) togglePin(pinned); });
+  document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => preset(b.dataset.preset));
+  $('rPrev').onclick = () => { $('follow').checked = false; viewRound--; renderMem(); };
+  $('rNext').onclick = () => { $('follow').checked = false; viewRound++; renderMem(); };
+  $('follow').onchange = renderMem;
+  $('back').onclick = () => seek(cursor - 1);
+  let raf = 0, want = 0;
+  $('scrub').oninput = e => { want = +e.target.value; if (!raf) raf = requestAnimationFrame(() => { raf = 0; seek(want); }); };
+  $('zoom').oninput = e => { DX = +e.target.value; redrawTimeline(); };
+  $('cap').onchange = () => { if (state) refresh(); };
+  $('schedExport').onclick = exportSchedule;
+  $('schedDownload').onclick = downloadSchedule;
+  $('schedLoad').onclick = loadSchedule;
+  $('moreBtn').onclick = () => { const m = $('more'), open = m.hidden; m.hidden = !open; $('moreBtn').setAttribute('aria-expanded', open); $('moreBtn').innerHTML = open ? 'Less &#9652;' : 'More &#9662;'; };
+  // citation links open the collapsed reference list before jumping to it
+  document.querySelectorAll('a[href^="#ref"]').forEach(a => a.addEventListener('click', () => { $('refsBox').open = true; }));
+  document.addEventListener('keydown', ev => {
+    if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey) return;
+    if (tourI >= 0) {
+      if (ev.key === 'ArrowRight') { ev.preventDefault(); tourNext(); }
+      else if (ev.key === 'ArrowLeft') { ev.preventDefault(); tourBack(); }
+      else if (ev.key === 'Escape') tourEnd();
+      return;
+    }
+    if (ev.target.tagName === 'BUTTON') return;
+    if (ev.code === 'Space') { ev.preventDefault(); play(); }
+    else if (ev.key === 'ArrowLeft') { ev.preventDefault(); seek(cursor - 1); }
+    else if (ev.key === 'ArrowRight') { ev.preventDefault(); stepOnce(); }
+  });
+  reset();
+  setActive('random');
+}
+boot();
+</script>
+</body>
+</html>

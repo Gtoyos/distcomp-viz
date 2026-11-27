@@ -1,0 +1,1472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write, then read: snapshot and collect objects</title>
+<meta name="description" content="Run immediate snapshot, atomic snapshot and collect step by step and watch each execution land on a simplex of the chromatic subdivision Ch(Δ).">
+<meta name="author" content="Guillermo Toyos-Marfurt">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Write, then read: snapshot and collect objects">
+<meta property="og:description" content="Run immediate snapshot, atomic snapshot and collect step by step and watch each execution land on a simplex of the chromatic subdivision Ch(Δ).">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Write, then read: snapshot and collect objects">
+<meta name="twitter:description" content="Run immediate snapshot, atomic snapshot and collect step by step and watch each execution land on a simplex of the chromatic subdivision Ch(Δ).">
+<style>
+  /* STIX Two Text, SIL Open Font License 1.1 (../fonts/OFL.txt), self-hosted */
+  @font-face { font-family: "STIX Two Text"; font-style: italic; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-italic-greek.woff2) format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: italic; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-italic-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: italic; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-italic-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "STIX Two Text"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-normal-greek.woff2) format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-normal-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "STIX Two Text"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(../fonts/stix-two-text-normal-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  :root {
+    --bg: #ffffff; --panel: #ffffff; --ink: #000000; --muted: #595959; --line: #e3e3e3; --rule: #b0b0b0;
+    --band: #f3f3f3; --band2: #e6e6e6; --hl: #e6e6e6;
+    --gold: #9a5f00; --goldfill: rgba(196, 128, 0, .24); --ok: #2b7a4b; --bad: #b23a3a;
+    --alt: #b0186e; --alt2: #4b36c9;
+    --serif: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #000000; --panel: #000000; --ink: #ffffff; --muted: #a6a6a6; --line: #262626; --rule: #4d4d4d;
+      --band: #121212; --band2: #1f1f1f; --hl: #2b2b2b;
+      --gold: #e0a63a; --goldfill: rgba(224, 166, 58, .28); --ok: #58b97f; --bad: #e88a8a;
+      --alt: #f07ab8; --alt2: #a99bff;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--serif); }
+  body:not(.m-imm) .only-imm, body:not(.m-atomic) .only-atomic, body:not(.m-collect) .only-collect,
+  body.m-imm .not-imm, body.m-collect .not-collect { display: none !important; }
+  main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 72px; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  h1 { font-size: 34px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 10px; max-width: 960px; font-size: 18px; line-height: 1.5; }
+  .model { margin: 0 0 18px; font: 14px var(--sans); color: var(--muted); letter-spacing: .01em; }
+  .model b { font-weight: 600; color: var(--ink); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; margin-right: 6px; }
+  h2 { font: 600 15px var(--serif); font-variant: small-caps; letter-spacing: .08em; margin: 0 0 12px; }
+  h3 { font: 600 14px var(--serif); font-variant: small-caps; letter-spacing: .08em; margin: 0 0 8px; }
+  .sec { margin-top: 48px; border-top: 1px solid var(--rule); padding-top: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  label { color: var(--muted); font: 14px var(--sans); display: inline-flex; align-items: center; gap: 6px; }
+  select, input[type=number], input[type=text], button {
+    font: 14px var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--rule);
+    border-radius: 6px; padding: 5px 12px; min-height: 34px;
+  }
+  select option, select optgroup { background: var(--bg); color: var(--ink); }
+  input[type=number] { width: 64px; }
+  button { cursor: pointer; transition: border-color .12s, background .12s; }
+  button:hover:not(:disabled) { border-color: var(--ink); background: var(--band); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; min-width: 84px; min-height: 36px; padding: 6px 20px; }
+  button.primary:hover:not(:disabled) { background: var(--ink); opacity: .86; }
+  input[type=range] { accent-color: var(--ink); }
+  .chip { display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 11px; color: #fff; font: 600 13px/20px var(--sans); text-align: center; }
+
+  .modeswitch { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; margin: 4px 0 12px; }
+  .modesub { margin: 0 0 10px; max-width: 900px; }
+  .modeswitch button { border: 0; border-radius: 0; min-height: 36px; padding: 6px 18px; font: 15px var(--sans); transition: none; }
+  .modeswitch button + button { border-left: 1px solid var(--ink); }
+  .modeswitch button.on { background: var(--ink); color: var(--bg); font-weight: 600; }
+  .modeswitch button.on:hover { background: var(--ink); }
+  @media (max-width: 560px) {
+    .modeswitch { display: flex; flex-wrap: nowrap; }
+    .modeswitch button { flex: 1 1 0; padding: 6px 8px; font-size: 14px; line-height: 1.25; }
+  }
+
+  .spec { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 22px; align-items: baseline; margin: 2px 0 22px; padding: 8px 16px; border-left: 3px solid var(--ink); }
+  .spec .hd { grid-column: 1 / -1; font: 600 13px var(--sans); color: var(--muted); margin-bottom: 4px; }
+  .spec .nm { font: 600 14px var(--sans); }
+  .spec .fm { font-size: 17px; }
+  .spec .off { opacity: .28; }
+  .spec .nm.off { text-decoration: line-through; }
+  .spec .note { grid-column: 1 / -1; color: var(--muted); font: 13px var(--sans); margin-top: 4px; }
+  @media (max-width: 560px) { .spec { grid-template-columns: 1fr; gap: 0 0; } .spec .fm { margin-bottom: 6px; } }
+  .cue { font: 600 13px var(--sans); white-space: nowrap; }
+  #play.nudge { animation: nudge 1.8s ease-out infinite; }
+  @keyframes nudge { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+  @media (prefers-reduced-motion: reduce) { #play.nudge { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 30%, transparent); } }
+  #cxTitle { font: 600 16px var(--serif); font-variant: normal; letter-spacing: 0; }
+  .lglbl { color: var(--ink); font-weight: 600; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px 26px; border-bottom: 1px solid var(--rule); }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; padding: 9px 0; min-height: 0; font: 15px var(--sans); color: var(--muted); background: none; }
+  .tabs button:hover:not(:disabled) { color: var(--ink); border-bottom-color: var(--rule); background: none; }
+  .tabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+  .scendesc { color: var(--muted); margin: 10px 0 16px; min-height: 26px; max-width: 900px; }
+  .tabs .tourbtn { margin-left: auto; color: var(--ink); font-weight: 600; }
+  .tour { border: 1px solid var(--ink); border-radius: 8px; padding: 10px 16px 12px; margin: 0 0 16px; background: var(--band); }
+  .tour .hd { font: 600 13px var(--sans); color: var(--muted); }
+  .tour p { margin: 4px 0 10px; font-size: 18px; line-height: 1.5; max-width: 900px; }
+  .tour .row { gap: 8px; }
+  .tour .link { border-color: transparent; background: none; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .hint { color: var(--muted); font: 14px/1.5 var(--sans); margin-top: 10px; }
+  #modeHelp { margin: 6px 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .weights { display: flex; gap: 6px 14px; flex-wrap: wrap; }
+  .weights label { gap: 4px; } .weights input[type=range] { width: 64px; }
+
+  .frame { border: 1px solid var(--rule); border-radius: 10px; padding: 6px 22px 22px; margin-top: 18px; }
+  @media (max-width: 700px) { .frame { padding: 4px 12px 14px; margin-left: -4px; margin-right: -4px; } }
+  /* the stage: picture on the left (sticky), execution on the right */
+  .stage { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 24px 36px; margin-top: 14px; align-items: start; }
+  .stage.wide { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+  main.wide { max-width: 1600px; }
+  .cxcol { position: sticky; top: 12px; }
+  @media (max-width: 980px) { .stage, .stage.wide { grid-template-columns: minmax(0, 1fr); } .cxcol { position: static; } }
+  .cxhead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; margin-bottom: 8px; }
+  .cxhead h2 { min-width: 0; flex: 1 1 220px; }
+  .when { font: 13px var(--sans); color: var(--muted); }
+  .when.past { color: var(--ink); background: var(--hl); border-radius: 4px; padding: 1px 6px; }
+  .cxwrap { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; background: var(--bg); }
+  #cx2, #cx3 { display: block; width: 100%; height: auto; max-height: calc(100vh - 230px); }
+  #cx2.zoomed { cursor: grab; } #cx2.hit { cursor: pointer; } #cx2.panning { cursor: grabbing; }
+  .zoombar { margin-left: auto; display: flex; gap: 4px; }
+  .zoombar button { min-height: 28px; min-width: 30px; padding: 0 8px; font-size: 14px; line-height: 1; }
+  .zoombar button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  #cx3 { cursor: grab; } #cx3:active { cursor: grabbing; }
+  .cxcap { color: var(--muted); font: 14px/1.5 var(--sans); margin: 8px 0 0; min-height: 42px; }
+  .cxcap b { color: var(--ink); }
+  .tip { position: absolute; pointer-events: none; background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 8px; font: 12.5px/1.5 var(--sans); white-space: pre; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .cxlegend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font: 13px var(--sans); margin-top: 6px; }
+  .cxlegend svg { width: 20px; height: 16px; vertical-align: -3px; margin-right: 4px; overflow: visible; }
+  .pick { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .pick label { flex: 1 1 220px; min-width: 0; }
+  .pick select { flex: 1 1 auto; min-width: 0; width: 100%; }
+  .pickinfo { color: var(--muted); font: 13.5px/1.5 var(--sans); margin: 6px 0 0; }
+  .pickinfo b { color: var(--ink); font-weight: 600; }
+
+  .status { font: 14px var(--sans); color: var(--muted); margin-bottom: 8px; }
+  .status b { color: var(--ink); } .status b.ok { color: var(--ok); }
+  .narr { min-height: 80px; padding: 3px 14px; border-left: 3px solid var(--ink); margin: 0 0 12px; font-size: 17px; line-height: 1.5; }
+  .narr.past { border-left-style: dashed; }
+  .tlbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-bottom: 12px; }
+  .tlbar #scrub { flex: 1 1 100px; min-width: 90px; }
+  #scrubLabel { font: 13.5px var(--sans); color: var(--muted); min-width: 84px; }
+
+  .tl { display: grid; grid-template-columns: 112px 1fr; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .rail { border-right: 1px solid var(--rule); font-family: var(--sans); min-width: 0; }
+  .rail .striplbl { height: 70px; display: flex; flex-direction: column; justify-content: center; padding: 0 8px 0 2px; font-size: 12px; color: var(--muted); line-height: 1.3; }
+  .card { height: 64px; padding: 4px 6px 4px 2px; display: flex; flex-direction: column; justify-content: center; gap: 4px; border-top: 1px solid var(--line); }
+  .card:nth-child(even) { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
+  .card.crashed .chip { text-decoration: line-through; }
+  .card .btns { display: flex; gap: 4px; align-items: center; }
+  .card .btns button { padding: 0 7px; font-size: 12.5px; min-height: 24px; border-radius: 5px; }
+  .card .btns .crash { color: var(--bad); }
+  .card .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scroll { overflow-x: auto; overflow-y: hidden; min-width: 0; }
+  #svg { display: block; cursor: crosshair; }
+  svg text { font-family: var(--sans); }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  .pop { animation: pop .24s ease-out; transform-box: fill-box; transform-origin: center; }
+  @media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; color: var(--muted); font: 13px var(--sans); margin-top: 10px; }
+  .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .lg svg { width: 22px; height: 22px; overflow: visible; }
+  .lg svg text { text-anchor: middle; font: 700 12px var(--sans); }
+  .tlnote { color: var(--muted); font: 13px/1.5 var(--sans); margin: 6px 0 0; }
+
+  .panel2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 28px; margin-top: 22px; }
+  @media (max-width: 700px) { .panel2 { grid-template-columns: 1fr; } }
+  table.views { border-collapse: collapse; width: 100%; font: 14px var(--sans); }
+  .views th, .views td { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: left; }
+  .views th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .views .pend { color: var(--muted); font-size: 12.5px; }
+  .views td.pt { font: 15px var(--serif); padding-top: 8px; }
+  .mem { display: grid; grid-template-columns: auto repeat(var(--n), minmax(40px, 58px)); gap: 5px; align-items: center; }
+  .mem .lbl { color: var(--muted); font: 13px var(--sans); padding-right: 4px; }
+  .mem .hdr { text-align: center; font: 600 13px var(--sans); }
+  .cell { height: 32px; border: 1px solid var(--rule); border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 700 13px var(--sans); color: var(--muted); }
+  .cell.has { color: #fff; border-color: transparent; }
+  .cell.w { outline: 3px solid var(--ink); outline-offset: 1px; }
+  .cell.r { outline: 2px dashed var(--ink); outline-offset: 1px; }
+
+  .algo { margin: 22px 0 0; font-size: 16px; line-height: 1.6; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
+  .algo figcaption { padding: 5px 0; border-bottom: 1px solid var(--ink); }
+  .algo .decl { padding: 6px 0; border-bottom: 1px solid var(--ink); font-size: 15px; }
+  .algo .body { overflow-x: auto; }
+  .algo .ln { display: grid; grid-template-columns: 26px 1fr auto; align-items: baseline; border-radius: 2px; }
+  .algo .ln .no { color: var(--muted); font-size: 13px; text-align: right; padding-right: 10px; user-select: none; }
+  .algo .ln .code { white-space: nowrap; }
+  .algo .ln .marks { padding-left: 8px; min-width: 20px; white-space: nowrap; }
+  .algo .ln.hl { background: var(--hl); }
+  .algo .cm { color: var(--muted); font-size: 14px; margin-left: 10px; }
+  .pc { display: inline-block; font: 700 11px/1.5 var(--sans); color: #fff; border-radius: 8px; padding: 0 6px; margin-left: 3px; }
+
+  footer.refs { margin-top: 28px; border-top: 1px solid var(--line); }
+  .guide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 44px; max-width: 1100px; }
+  @media (max-width: 900px) { .guide { grid-template-columns: 1fr; } }
+  .guide p { margin: 0 0 12px; font-size: 16px; }
+  ol.steps { margin: -6px 0 12px; padding-left: 22px; font-size: 16px; }
+  ol.steps li { margin-bottom: 4px; padding-left: 4px; }
+  .refs ol { margin: 12px 0 4px; padding-left: 24px; font-size: 15px; line-height: 1.5; }
+  .refs li { margin-bottom: 6px; padding-left: 4px; }
+  details.setup { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  details.setup summary { cursor: pointer; font: 600 14px var(--sans); }
+  .aside { margin: 10px 0 4px; font-size: 16px; max-width: 760px; }
+  .notation { margin: 18px 0 0; font-size: 13px; }
+  .byline { margin: 24px 0 0; color: var(--muted); font: 14px var(--sans); }
+  .byline a { color: inherit; text-underline-offset: 2px; }
+  @media (max-width: 700px) {
+    main { padding: 24px 16px 52px; }
+    h1 { font-size: 27px; } .sub { font-size: 16px; }
+    .tabs { gap: 4px 18px; }
+    .tl { grid-template-columns: 92px 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Write, then read: snapshot and collect objects</h1>
+  <p class="sub">Each process writes its input, reads the others', and returns a <i>view</i>: the set of processes it saw. The views of one execution form a simplex. Three objects, strongest first: each allows every combination of views the previous one allows, plus new ones.</p>
+  <p class="model"><b>Model</b> asynchronous &nbsp;&middot;&nbsp; single-writer read/write registers &nbsp;&middot;&nbsp; wait-free, any number of crashes</p>
+  <div class="modeswitch" role="group" aria-label="Object">
+    <button data-model="imm" class="on">Immediate snapshot</button><button data-model="atomic">Atomic snapshot</button><button data-model="collect">Collect</button>
+  </div>
+  <p class="modesub" id="sub"></p>
+  <div class="spec" id="spec">
+    <span class="hd" id="specHd"></span>
+    <span class="nm" data-prop="self">Self-inclusion</span><span class="fm" data-prop="self"><i>p</i> &isin; <i>V<sub>p</sub></i></span>
+    <span class="nm" data-prop="cyc">No miss cycle</span><span class="fm" data-prop="cyc">no <i>p</i><sub>1</sub>, &hellip;, <i>p<sub>k</sub></i> with <i>p</i><sub>2</sub> &notin; <i>V</i><sub><i>p</i><sub>1</sub></sub>, &hellip;, <i>p<sub>k</sub></i> &notin; <i>V</i><sub><i>p</i><sub><i>k</i>&minus;1</sub></sub>, <i>p</i><sub>1</sub> &notin; <i>V</i><sub><i>p<sub>k</sub></i></sub></span>
+    <span class="nm" data-prop="cont">Containment</span><span class="fm" data-prop="cont"><i>V<sub>p</sub></i> &sube; <i>V<sub>q</sub></i> or <i>V<sub>q</sub></i> &sube; <i>V<sub>p</sub></i></span>
+    <span class="nm" data-prop="imm">Immediacy</span><span class="fm" data-prop="imm"><i>q</i> &isin; <i>V<sub>p</sub></i> &rArr; <i>V<sub>q</sub></i> &sube; <i>V<sub>p</sub></i></span>
+    <span class="note" id="specNote"></span>
+  </div>
+
+  <div class="frame">
+  <nav class="tabs" id="scen"></nav>
+  <p class="scendesc" id="scenDesc"></p>
+  <div class="tour" id="tour" hidden role="region" aria-label="Walkthrough">
+    <div class="hd">Walkthrough &middot; <span id="tourPos"></span></div>
+    <p id="tourText"></p>
+    <div class="row"><button id="tourBack">&#9664; Back</button><button id="tourNext" class="primary">Next &#9654;</button><button id="tourExit" class="link">Exit</button></div>
+  </div>
+
+  <div class="stage">
+    <!-- left: the complex, always in view -->
+    <section class="cxcol">
+      <div class="cxhead"><h2 style="margin:0" id="cxTitle">Chromatic subdivision</h2><span class="when" id="when"></span>
+        <span class="zoombar"><button id="zIn" title="Zoom in (or scroll / pinch on the picture)" aria-label="Zoom in">+</button><button id="zOut" title="Zoom out" aria-label="Zoom out">&minus;</button><button id="zFit" title="Reset zoom and pan">Fit</button><button id="expand" title="Give the picture more room">Expand</button></span></div>
+      <div class="cxwrap" id="cxwrap">
+        <svg id="cx2" viewBox="0 0 1000 900"></svg>
+        <canvas id="cx3" hidden></canvas>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="cxlegend">
+        <span><svg viewBox="-10 -8 20 16"><circle r="7.5" fill="none" stroke="var(--gold)" stroke-width="2"/><circle r="4.5" fill="#0069A6"/></svg>returned vertex</span>
+        <span><svg viewBox="-10 -8 20 16"><circle r="5" fill="none" stroke="#0069A6" stroke-width="2"/></svg>vertex it can still get</span>
+        <span><svg viewBox="-10 -8 20 16"><path d="M-9 6L0-7L9 6z" fill="var(--goldfill)" stroke="var(--gold)" stroke-width="1.6"/></svg>the run's simplex</span>
+        <span class="lglbl">still possible:</span>
+        <span><svg viewBox="-10 -8 20 16"><path d="M-9 6L0-7L9 6z" fill="var(--ink)" fill-opacity=".14"/></svg>immediate</span>
+        <span class="not-imm"><svg viewBox="-10 -8 20 16"><defs><pattern id="lgHatch" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="var(--alt)" stroke-width="1.6"/></pattern></defs><path d="M-9 6Q-6-3 0-7Q6-3 9 6z" fill="url(#lgHatch)" stroke="var(--alt)" stroke-width="1.2"/></svg>snapshot-only</span>
+        <span class="only-collect"><svg viewBox="-10 -8 20 16"><defs><pattern id="lgHatch2" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="4" stroke="var(--alt2)" stroke-width="1.6"/></pattern></defs><path d="M-9 6Q-6-3 0-7Q6-3 9 6z" fill="url(#lgHatch2)" stroke="var(--alt2)" stroke-width="1.2"/></svg>collect-only</span>
+      </div>
+      <p class="cxcap" id="cxcap"></p>
+      <div class="pick">
+        <label>Execution <select id="pickSel"></select></label>
+        <button id="pickGo">Run it</button>
+      </div>
+      <p class="pickinfo" id="pickInfo"></p>
+    </section>
+
+    <!-- right: the execution -->
+    <section>
+      <div class="controls">
+        <label>Processes <select id="n"><option>2</option><option selected>3</option><option>4</option></select></label>
+        <label>Scheduler
+          <select id="mode">
+            <option value="manual">Manual (Step and Crash buttons)</option>
+            <option value="round_robin">Lockstep (round-robin)</option>
+            <option value="random" selected>Random (weighted)</option>
+            <option value="pattern">Repeat a pattern</option>
+          </select>
+        </label>
+        <label id="patWrap" hidden>Pattern <input id="pattern" type="text" value="0 1 2" size="12" spellcheck="false"></label>
+        <label id="seedWrap">Seed <input id="seed" type="number" value="1" min="0"></label>
+        <span id="weights" class="weights"></span>
+      </div>
+      <p class="hint" id="modeHelp"></p>
+      <div class="tlbar">
+        <button id="play" class="primary" title="Space">Play</button><span class="cue" id="cue"></span>
+        <button id="back" title="Back one step (Left arrow)" aria-label="Back one step">&#9664;</button>
+        <button id="stepBtn" title="Forward one step (Right arrow)" aria-label="Forward one step">&#9654;</button>
+        <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Position in the execution">
+        <span id="scrubLabel"></span>
+        <button id="restart" title="Start over with the same setup">Restart</button>
+        <label>Speed <input id="speed" type="range" min="1" max="30" value="5" style="width:64px"> <span id="speedv">5</span>/s</label>
+      </div>
+      <div class="status"><span>t = <b id="tnow">0</b></span> &nbsp;&middot;&nbsp; <span id="status"></span></div>
+      <div class="narr" id="narr"></div>
+      <div class="tl">
+        <div class="rail"><div class="striplbl"><b style="color:var(--ink)">Possible outcomes</b><span>after each step</span></div><div id="cards"></div></div>
+        <div class="scroll" id="scroll"><svg id="svg" height="100"></svg></div>
+      </div>
+      <div class="legend">
+        <span class="lg"><svg viewBox="-15 -15 30 30"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#0069A6"/><text y="4" fill="#fff">V</text></svg>write <i>V</i></span>
+        <span class="lg only-imm"><svg viewBox="-15 -15 30 30"><rect x="-9" y="-9" width="18" height="18" rx="9" fill="#0069A6"/><text y="4" fill="#fff">2</text></svg>write level</span>
+        <span class="lg only-imm"><svg viewBox="-15 -15 30 30"><circle r="9" fill="#B34A00" fill-opacity=".18" stroke="#B34A00" stroke-width="2.5"/><text y="4" fill="var(--ink)">2</text></svg>read, counted</span>
+        <span class="lg only-imm"><svg viewBox="-15 -15 30 30"><circle r="9" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="3 2"/><text y="4" fill="var(--muted)">⊥</text></svg>read, not counted</span>
+        <span class="lg not-imm"><svg viewBox="-15 -15 30 30"><circle r="9" fill="#B34A00" fill-opacity=".18" stroke="#B34A00" stroke-width="2.5"/><text y="4" fill="var(--ink)">1</text></svg>read <i>V</i>[<i>q</i>], written</span>
+        <span class="lg not-imm"><svg viewBox="-15 -15 30 30"><circle r="9" fill="none" stroke="#B34A00" stroke-width="1.6" stroke-dasharray="3 2"/><text y="4" fill="var(--muted)">⊥</text></svg>read, not written yet</span>
+        <span class="lg only-atomic"><svg viewBox="-15 -22 30 34"><circle r="9" fill="none" stroke="#B34A00" stroke-width="1.6" stroke-dasharray="3 2"/><text y="4" fill="var(--muted)">⊥</text><text y="-13" fill="var(--bad)" style="font-size:12px">≠</text></svg>collect differs from the previous one</span>
+        <span class="lg"><svg viewBox="-18 -18 36 36" style="width:28px;height:28px"><circle r="9" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="3 2"/><circle r="15" fill="none" stroke="var(--gold)" stroke-width="3"/></svg>returns</span>
+        <span class="lg"><svg viewBox="-15 -15 30 30"><path d="M-8-8L8 8M-8 8L8-8" stroke="var(--bad)" stroke-width="3" stroke-linecap="round"/></svg>crash</span>
+      </div>
+      <p class="tlnote">Hover a step to see the picture right after it; click to pin. A read has the colour of the register's owner.<span class="only-atomic"> Bands separate the collects of a scan.</span> The strip counts the simplices still possible.</p>
+
+      <div class="panel2">
+        <div>
+          <h3>Views</h3>
+          <table class="views" id="views"></table>
+        </div>
+        <div>
+          <h3>Shared registers</h3>
+          <div class="mem" id="mem"></div>
+        </div>
+      </div>
+
+      <figure class="algo" id="algorithm">
+        <figcaption id="algoCap"></figcaption>
+        <div class="decl" id="algoDecl"></div>
+        <div class="body" id="algo"></div>
+      </figure>
+    </section>
+  </div>
+  <p class="hint notation">Notation: a run is written as its distinct views, smallest first, each with the processes that return it, e.g. {1} (p1), {0,1,2} (p0, p2).</p>
+  </div>
+
+  <section class="sec" id="how">
+    <h2>How it works</h2>
+    <div class="guide">
+      <div>
+        <p><b>From runs to a complex.</b></p>
+        <ol class="steps">
+          <li>A run gives each process <i>p</i> a view <i>V<sub>p</sub></i>.</li>
+          <li>The pair (<i>p</i>, <i>V<sub>p</sub></i>) is a vertex, coloured by <i>p</i>.</li>
+          <li>The vertices of one run form a simplex. A crashed process has no vertex, so the run ends on a face.</li>
+          <li>All runs of an object together form its complex.</li>
+        </ol>
+      </div>
+      <div>
+        <p><b>Three complexes.</b> Immediate snapshot gives the chromatic subdivision Ch(&Delta;), which tiles &Delta;. The weaker objects add simplices that overlap it <a href="#ref3">[3]</a>.</p>
+        <p><b>Possible outcomes.</b> Shaded simplices and ringed vertices are those the run can still reach if nobody else crashes. Each step can only rule outcomes out, until one simplex is left.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="refs">
+    <details class="setup">
+      <summary>References</summary>
+      <ol>
+        <li id="ref1">E. Borowsky and E. Gafni. Immediate atomic snapshots and fast renaming. <i>Proc. ACM Symposium on Principles of Distributed Computing (PODC)</i>, 1993.</li>
+        <li id="ref2">Y. Afek, H. Attiya, D. Dolev, E. Gafni, M. Merritt and N. Shavit. Atomic snapshots of shared memory. <i>Journal of the ACM</i> 40(4), 1993.</li>
+        <li id="ref3">G. Toyos-Marfurt and P. Kuznetsov. Space-time trade-off in bounded iterated memory. <i>Proc. SSS</i>, 2025. <a href="https://arxiv.org/abs/2509.13157">arXiv:2509.13157</a> (Figure 1).</li>
+      </ol>
+    </details>
+    <p class="byline">Made by <a href="https://toyos.dev">Guillermo Toyos-Marfurt</a>.</p>
+  </footer>
+</main>
+
+<script src="iis_sim.wasm.js"></script>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const COLORS = ['#0069A6', '#B34A00', '#007356', '#7B4FA8'];
+const col = p => COLORS[p % COLORS.length];
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmtSet = ids => '{' + ids.join(',') + '}';
+const SUB = '₀₁₂₃';
+
+let wasm, enc = new TextEncoder(), dec = new TextDecoder();
+let n = 3, model = 'imm';                 // 'imm' | 'atomic' | 'collect'
+let atomic = false;                       // true for the models whose views need not be immediate
+let facets = [], F = 13, immCount = 13;   // facets: [{ views, cls: 'is' | 'as' | 'c', imm, key, xy, d, el }]
+let state = null, events = [], snaps = [], history = [], cursor = 0, timer = null;
+let preview = null;   // step being previewed (hover or pin), or null for "now"
+let pinnedT = null;   // step pinned by a click
+
+// ---------- wasm glue ----------
+function passStr(s) { const b = enc.encode(s), p = wasm.alloc(b.length); new Uint8Array(wasm.memory.buffer, p, b.length).set(b); return [p, b.length]; }
+const readOut = len => dec.decode(new Uint8Array(wasm.memory.buffer, wasm.out_ptr(), len));
+function callJson(fn, obj) { const [p, l] = passStr(JSON.stringify(obj)); const r = wasm[fn](p, l); wasm.dealloc(p, l); return r; }
+const evOf = l => (l ? JSON.parse(readOut(l)) : null);
+const simStep = i => evOf(wasm.sim_step(i));
+const simStepRead = (i, j) => evOf(wasm.sim_step_read(i, j));
+const simCrash = i => evOf(wasm.sim_crash(i));
+const simAuto = () => evOf(wasm.sim_auto_step());
+const simState = () => JSON.parse(readOut(wasm.sim_state()));
+const simReach = () => JSON.parse(readOut(wasm.sim_reach()));
+const applyAction = a => (a.x ? simCrash(a.p) : a.r != null ? simStepRead(a.p, a.r) : simStep(a.p));
+const actionOf = e => ({ p: e.proc, x: e.op === 'crash', r: e.op === 'read_reg' ? e.target : null });
+
+// ---------- views, chains, immediacy ----------
+const subset = (a, b) => a.every(x => b.includes(x));
+// immediacy: q ∈ V_p implies V_q ⊆ V_p (for processes that have a view)
+const isImm = views => views.every((v, p) => !v || v.every(q => !views[q] || subset(views[q], v)));
+const isComparable = views => { const v = views.filter(Boolean); return v.every(a => v.every(b => subset(a, b) || subset(b, a))); };
+function immViolation(views) {
+  for (let p = 0; p < views.length; p++) {
+    const v = views[p]; if (!v) continue;
+    for (const q of v) if (q !== p && views[q] && !subset(views[q], v)) return { p, q };
+  }
+  return null;
+}
+function viewGroups(views) { // distinct views in increasing order, each with the processes that return it
+  const groups = new Map();
+  views.forEach((v, p) => { if (v) { const k = v.join(','); if (!groups.has(k)) groups.set(k, { v, ps: [] }); groups.get(k).ps.push(p); } });
+  return [...groups.values()].sort((a, b) => a.v.length - b.v.length);
+}
+// an execution as its distinct views, smallest first, each with the processes that return it:
+// {1} (p1), {0,1,2} (p0, p2). One notation for all three objects.
+function chainStr(views, open = false) {
+  const parts = viewGroups(views).map(x => `${fmtSet(x.v)} (${x.ps.map(p => 'p' + p).join(', ')})`);
+  return parts.join(', ') + (open ? ', …' : '');
+}
+const viewsStr = views => views.map((w, q) => w ? `V${SUB[q]} = ${fmtSet(w)}` : null).filter(Boolean).join(', ');
+// a full outcome is named by its chain; a face (after a crash) by its vertices
+const simplexStr = views => views.every(Boolean) ? chainStr(views)
+  : views.map((v, p) => v && `(p${p}, ${fmtSet(v)})`).filter(Boolean).join(' – ') || 'no vertex';
+const clsOf = o => o.some(v => !v) ? 'is' : isImm(o) ? 'is' : isComparable(o) ? 'as' : 'c';
+const outcomeKey = o => o.map(v => (v ? v.join('') : '-')).join('|');
+function violationText(views, html = true) {
+  const V = p => html ? `<i>V</i><sub>${p}</sub>` : `V${SUB[p]}`;
+  for (let p = 0; p < views.length; p++) for (let q = p + 1; q < views.length; q++) {
+    const a = views[p], b = views[q];
+    if (a && b && !subset(a, b) && !subset(b, a)) return `containment fails: ${V(p)} = ${fmtSet(a)} and ${V(q)} = ${fmtSet(b)} are incomparable`;
+  }
+  const x = immViolation(views); if (!x) return '';
+  return `immediacy fails: p${x.q} &isin; ${V(x.p)}, but ${V(x.q)} &#8840; ${V(x.p)}`;
+}
+
+// ---------- geometry ----------
+// barycentric position of (p, view): (e_p + 2·Σ_{q∈V∖p} e_q) / (2|V| − 1)
+function vpos(p, view) {
+  const x = Array(n).fill(0); x[p] = 1;
+  view.forEach(q => { if (q !== p) x[q] += 2; });
+  return x.map(v => v / (2 * view.length - 1));
+}
+const C2 = [[80, 815], [920, 815], [500, 815 - 840 * Math.sqrt(3) / 2]];
+const to2 = b => [b.reduce((a, w, p) => a + w * C2[p][0], 0), b.reduce((a, w, p) => a + w * C2[p][1], 0)];
+const T4 = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+const to3 = b => [0, 1, 2].map(k => b.reduce((a, w, p) => a + w * T4[p][k], 0));
+const simplexOf = o => o.map((v, p) => v && { p, view: v, b: vpos(p, v) }).filter(Boolean);
+function inTri(pt, [a, b, c]) {
+  const s = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]);
+  const d1 = s(pt, a, b), d2 = s(pt, b, c), d3 = s(pt, c, a);
+  return !((d1 < -1e-6 || d2 < -1e-6 || d3 < -1e-6) && (d1 > 1e-6 || d2 > 1e-6 || d3 > 1e-6));
+}
+
+// ---------- snapshots: what the picture shows at a given time ----------
+// snaps[0] is before any step; snaps[t + 1] is right after step t
+function takeSnap() {
+  return { views: state.procs.map(p => p.views[0] || null), crashed: state.procs.map(p => p.crashed), reach: simReach() };
+}
+const shownSnap = () => (preview != null ? snaps[preview + 1] : snaps[cursor]);
+
+// ---------- complex view ----------
+function svgEl(name, attrs, parent) { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+// zoom: scale s >= 1 around the world point (cx, cy); for the tetrahedron, (cx, cy) is a pixel offset
+let zoom = { s: 1, cx: null, cy: null };
+function kpx() { // viewBox units per screen pixel
+  const svg = $('cx2'), m = svg.getScreenCTM && svg.getScreenCTM();
+  return m && m.a ? 1 / m.a : (1000 / zoom.s) / (svg.clientWidth || 500);
+}
+function viewBox2D() {
+  const w = 1000 / zoom.s, h = 900 / zoom.s;
+  return { x: (zoom.cx ?? 500) - w / 2, y: (zoom.cy ?? 450) - h / 2, w, h };
+}
+function setZoom(s, anchor) { // anchor: world point to keep under the cursor
+  s = Math.max(1, Math.min(n === 4 ? 6 : 14, s));
+  if (n === 4) { zoom.s = s; if (s === 1) { zoom.cx = 0; zoom.cy = 0; } renderComplex(); return; }
+  const cx = zoom.cx ?? 500, cy = zoom.cy ?? 450;
+  if (anchor) { const f = zoom.s / s; zoom.cx = anchor[0] + (cx - anchor[0]) * f; zoom.cy = anchor[1] + (cy - anchor[1]) * f; }
+  zoom.s = s;
+  clampPan();
+  renderComplex();
+}
+function clampPan() {
+  if (n === 4) return;
+  const w = 1000 / zoom.s, h = 900 / zoom.s;
+  zoom.cx = Math.max(w / 2, Math.min(1000 - w / 2, zoom.cx ?? 500));
+  zoom.cy = Math.max(h / 2, Math.min(900 - h / 2, zoom.cy ?? 450));
+}
+function resetZoom() { zoom = { s: 1, cx: n === 4 ? 0 : null, cy: n === 4 ? 0 : null }; if (state) renderComplex(); }
+function possibleVertices(s) {
+  const seen = new Map();
+  s.reach.forEach(o => o.forEach((v, p) => {
+    if (!v || s.views[p]) return;
+    const k = p + ':' + v.join(',');
+    if (!seen.has(k)) seen.set(k, { p, view: v, b: vpos(p, v) });
+  }));
+  return [...seen.values()];
+}
+// one vocabulary for heading, legend and caption: immediate (= Ch(Δ)), snapshot-only, collect-only
+const cnt = c => facets.filter(f => f.cls === c).length;
+const breakdown = fn => `${fn('is')} immediate` + (atomic && F > immCount ? `, ${fn('as')} snapshot-only` : '') + (model === 'collect' && F > immCount ? `, ${fn('c')} collect-only` : '');
+const KIND = () => n === 2 ? ['segment', 'segments'] : n === 3 ? ['triangle', 'triangles'] : ['tetrahedron', 'tetrahedra'];
+function renderComplex() {
+  const s = shownSnap(); if (!s) return;
+  if (n === 4) draw3D(s); else if (n === 3) draw2D(s); else draw1D(s);
+  const done = s.views.every((v, p) => v || s.crashed[p]);
+  const [kind, kinds] = KIND();
+  const anyCrash = s.crashed.some(Boolean);
+  const r = s.reach.length, rImm = s.reach.filter(isImm).length;
+  const rc = c => s.reach.filter(o => clsOf(o) === c).length;
+  let cap;
+  const sup = `Ch(&Delta;<sup>${n - 1}</sup>)`;
+  if (done) {
+    const k = s.views.filter(Boolean).length;
+    if (k === n) cap = isImm(s.views) ? `Ends on <b>${chainStr(s.views)}</b>.` : `Ends on <b>${chainStr(s.views)}</b>, outside ${sup}: ${violationText(s.views)}.`;
+    else if (k === 0) cap = 'Every process crashed: no vertex.';
+    else {
+      const around = facets.filter(f => s.views.every((v, p) => !v || f.views[p].join() === v.join()));
+      cap = `Crash: ends on the face <b>${simplexStr(s.views)}</b>, which lies in ${around.length} ${around.length === 1 ? kind : kinds}${atomic && around.length > 1 ? ` (${breakdown(c => around.filter(f => f.cls === c).length)})` : ''}.`;
+    }
+  } else if (!anyCrash && r === F) cap = `All <b>${F}</b> still possible.`;
+  else if (anyCrash) cap = `<b>${r}</b> still possible, if nobody else crashes.`;
+  else cap = `<b>${r}</b> of ${F} still possible${atomic && F > immCount ? ` (${breakdown(rc)})` : ''}.${r === 1 ? ' Decided before everyone returned.' : ''}`;
+  $('cxcap').innerHTML = cap + (n === 4 ? ' Drag to rotate.' : '');
+  const when = $('when');
+  when.classList.toggle('past', preview != null);
+  when.textContent = preview != null ? `after step t = ${preview}${pinnedT != null ? ' (pinned)' : ''}` : (cursor ? `now, after step t = ${cursor - 1}` : 'before any step');
+}
+const justReturned = p => preview == null && cursor && events[cursor - 1].view && events[cursor - 1].proc === p;
+
+// ----- n = 3: a triangle -----
+// Edges of Ch(Δ²) are straight; the others (only in the snapshot / collect complexes) are drawn as
+// arcs. The bulge of an edge depends on the edge alone, so every triangle sharing it agrees.
+const CEN2 = [500, 815 - 840 * Math.sqrt(3) / 6];
+const vkey = (p, v) => p + ':' + v.join(',');
+let chEdges = new Set();
+function edgeD(a, b, straight) {
+  if (straight) return `L${b[0]},${b[1]}`;
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+  let nx = -dy / L, ny = dx / L;
+  if ((mx - CEN2[0]) * nx + (my - CEN2[1]) * ny < 0) { nx = -nx; ny = -ny; } // bulge away from the centre
+  if (Math.hypot(mx - CEN2[0], my - CEN2[1]) < 1e-6 && ny < 0) { nx = -nx; ny = -ny; }
+  const c = 0.3 * L;
+  return `Q${mx + nx * c},${my + ny * c} ${b[0]},${b[1]}`;
+}
+function facetPath(views) { // closed path through the present vertices, curving the non-Ch edges
+  const vs = views.map((v, p) => v && { k: vkey(p, v), xy: to2(vpos(p, v)) }).filter(Boolean);
+  if (vs.length < 2) return '';
+  let d = `M${vs[0].xy[0]},${vs[0].xy[1]}`;
+  const loop = vs.length >= 3 ? [...vs, vs[0]] : vs;
+  for (let i = 1; i < loop.length; i++) {
+    const a = loop[i - 1], b = loop[i];
+    d += edgeD(a.xy, b.xy, chEdges.has([a.k, b.k].sort().join('|')));
+  }
+  return d + (vs.length >= 3 ? 'Z' : '');
+}
+const CLS_STYLE = { as: ['var(--alt)', 'url(#hatch)'], c: ['var(--alt2)', 'url(#hatch2)'] };
+let gReach, gRun, gHi, gOver;
+function init2D() {
+  const s = $('cx2'); s.innerHTML = ''; s.setAttribute('viewBox', '0 0 1000 900');
+  svgEl('defs', {}, s).innerHTML = `<pattern id="hatch" patternUnits="userSpaceOnUse" width="11" height="11" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="11" stroke="var(--alt)" stroke-width="3" stroke-opacity=".5"/></pattern>` +
+    `<pattern id="hatch2" patternUnits="userSpaceOnUse" width="11" height="11" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="11" stroke="var(--alt2)" stroke-width="3" stroke-opacity=".45"/></pattern>`;
+  chEdges = new Set();
+  facets.filter(f => f.imm).forEach(f => { const ks = f.views.map((v, p) => vkey(p, v)); ks.forEach((a, i) => ks.forEach((b, j) => { if (i < j) chEdges.add([a, b].sort().join('|')); })); });
+  facets.forEach(f => { f.d = facetPath(f.views); });
+  gReach = svgEl('g', { 'pointer-events': 'none' }, s);
+  const gFacets = svgEl('g', { 'pointer-events': 'none' }, s);
+  // outlines; the paths also serve for hit testing (isPointInFill), which handles the curved ones
+  facets.filter(f => !f.imm).forEach(f => { f.el = svgEl('path', { d: f.d, fill: 'none', stroke: CLS_STYLE[f.cls][0], 'stroke-opacity': 0.3, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }, gFacets); });
+  facets.filter(f => f.imm).forEach(f => { f.el = svgEl('path', { d: f.d, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.2, 'vector-effect': 'non-scaling-stroke' }, gFacets); });
+  // centre of each (possibly curved) region, by sampling: picking uses the nearest centre
+  facets.forEach(f => {
+    let sx = 0, sy = 0, k = 0;
+    for (let x = 80; x <= 920; x += 6) for (let y = 90; y <= 815; y += 6) if (f.el.isPointInFill(new DOMPoint(x, y))) { sx += x; sy += y; k++; }
+    f.c = k ? [sx / k, sy / k] : to2(f.views.map((v, p) => vpos(p, v)).reduce((a, b) => a.map((x, i) => x + b[i] / n), Array(n).fill(0)));
+  });
+  svgEl('polygon', { points: C2.map(p => p.join(',')).join(' '), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, s);
+  gRun = svgEl('g', { 'pointer-events': 'none' }, s);
+  gHi = svgEl('g', { 'pointer-events': 'none' }, s);
+  gOver = svgEl('g', { 'pointer-events': 'none' }, s);
+}
+function draw2D(s) {
+  const vb = viewBox2D();
+  $('cx2').setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  $('cx2').classList.toggle('zoomed', zoom.s > 1);
+  const k = kpx();
+  gReach.innerHTML = ''; gRun.innerHTML = ''; gOver.innerHTML = '';
+  // still-possible simplices: grey for Ch(Δ²); hatched in their class colour for the others
+  const ordered = [...s.reach].sort((a, b) => clsOf(b).localeCompare(clsOf(a))); // 'is' last, on top
+  ordered.forEach(o => {
+    const k2 = simplexOf(o).length, c = clsOf(o);
+    if (k2 >= 3) {
+      if (c === 'is') svgEl('path', { d: facetPath(o), fill: 'var(--ink)', 'fill-opacity': 0.13 }, gReach);
+      else svgEl('path', { d: facetPath(o), fill: CLS_STYLE[c][1], stroke: CLS_STYLE[c][0], 'stroke-opacity': s.reach.length === F ? 0.45 : 1, 'stroke-width': s.reach.length === F ? 1.1 : 1.8, 'vector-effect': 'non-scaling-stroke' }, gReach);
+    } else if (k2 === 2) svgEl('path', { d: facetPath(o), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.3, 'stroke-width': 9 * k, 'stroke-linecap': 'round' }, gReach);
+  });
+  const run = s.views.map((v, p) => v && { p, xy: to2(vpos(p, v)) }).filter(Boolean);
+  if (run.length >= 2) svgEl('path', { d: facetPath(s.views), fill: run.length >= 3 ? 'var(--goldfill)' : 'none', stroke: 'var(--gold)', 'stroke-width': run.length >= 3 ? 3 : 4, 'vector-effect': 'non-scaling-stroke' }, gRun);
+  const cen = CEN2;
+  C2.forEach((c, p) => {
+    if (s.views[p] && s.views[p].length === 1) return; // its returned vertex sits on the corner and carries the label
+    const dx = c[0] - cen[0], dy = c[1] - cen[1], L = Math.hypot(dx, dy);
+    svgEl('text', { x: c[0] + dx / L * 22 * k, y: c[1] + dy / L * 22 * k + 5 * k, 'text-anchor': 'middle', 'font-size': 15 * k, 'font-weight': 700, fill: col(p) }, gOver).textContent = 'p' + p;
+  });
+  possibleVertices(s).forEach(({ p, b }) => {
+    const [x, y] = to2(b);
+    svgEl('circle', { cx: x, cy: y, r: 6.5 * k, fill: 'var(--bg)', 'fill-opacity': 0.7, stroke: col(p), 'stroke-width': 2.2 * k }, gOver);
+  });
+  const cx0 = run.length ? run.reduce((a, v) => a + v.xy[0], 0) / run.length : 0, cy0 = run.length ? run.reduce((a, v) => a + v.xy[1], 0) / run.length : 0;
+  run.forEach(({ p, xy }) => {
+    const gv = svgEl('g', { class: justReturned(p) ? 'pop' : '' }, gOver);
+    svgEl('circle', { cx: xy[0], cy: xy[1], r: 13 * k, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3 * k }, gv);
+    svgEl('circle', { cx: xy[0], cy: xy[1], r: 8 * k, fill: col(p), stroke: 'var(--bg)', 'stroke-width': 2 * k }, gv);
+    let dx = xy[0] - cx0, dy = xy[1] - cy0, L = Math.hypot(dx, dy);
+    if (L < 1) { dx = C2[p][0] - cen[0]; dy = C2[p][1] - cen[1]; L = Math.hypot(dx, dy); }
+    const lab = `p${p} ${fmtSet(s.views[p])}`, half = lab.length * 4.4 * k + 6 * k; // keep the label inside the frame
+    svgEl('text', { x: Math.max(vb.x + half, Math.min(vb.x + vb.w - half, xy[0] + dx / L * 28 * k)), y: xy[1] + dy / L * 26 * k + 5 * k, 'text-anchor': 'middle', 'font-size': 14 * k, 'font-weight': 700, fill: col(p), stroke: 'var(--bg)', 'stroke-width': 4 * k, 'paint-order': 'stroke' }, gOver).textContent = lab;
+  });
+  drawHover();
+}
+
+// hovering the triangle: where simplices overlap (snapshot / collect models), the cursor picks the
+// one whose own centre is nearest. Overlapping simplices are never fully superposed, so each one
+// owns a region around its middle: move the cursor there to pick it.
+let hover = { hits: [], ev: null };
+function facetsAt(pt) {
+  const P = new DOMPoint(pt[0], pt[1]);
+  const d = f => Math.hypot(pt[0] - f.c[0], pt[1] - f.c[1]);
+  return facets.filter(f => f.el && f.el.isPointInFill(P)).sort((a, b) => d(a) - d(b));
+}
+function drawHover() {
+  if (!gHi) return;
+  gHi.innerHTML = '';
+  const f = hover.hits[0]; if (!f) return;
+  const c = f.imm ? 'var(--ink)' : CLS_STYLE[f.cls][0];
+  svgEl('path', { d: f.d, fill: c, 'fill-opacity': 0.1, stroke: c, 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }, gHi);
+}
+function hoverTip() {
+  if (!hover.hits.length || !hover.ev) return hideTip();
+  showTip(hover.ev, chainStr(hover.hits[0].views)); // the highlight's colour already tells its class
+}
+
+// ----- n = 2: a 1-dimensional complex -----
+function draw1D(s) {
+  const svg = $('cx2'), w = 1000 / zoom.s, k = w / (svg.clientWidth || 500), H = 150 * k, y = 72 * k;
+  const x0 = Math.max(0, Math.min(1000 - w, (zoom.cx ?? 500) - w / 2));
+  svg.setAttribute('viewBox', `${x0} 0 ${w} ${H}`); svg.innerHTML = '';
+  svg.classList.toggle('zoomed', zoom.s > 1);
+  const X = b => 70 + 860 * b[1];
+  const reachKeys = new Set(s.reach.map(outcomeKey));
+  const edges = facets.map(f => ({ f, a: X(vpos(0, f.views[0])), b: X(vpos(1, f.views[1])) }));
+  edges.forEach(({ f, a, b }) => { // still-possible edges get a grey halo, like the shaded triangles
+    if (reachKeys.has(f.key)) svgEl('line', { x1: a, x2: b, y1: y, y2: y, stroke: 'var(--ink)', 'stroke-opacity': 0.16, 'stroke-width': 12, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+  });
+  edges.forEach(({ a, b }) => svgEl('line', { x1: a, x2: b, y1: y, y2: y, stroke: 'var(--ink)', 'stroke-width': 1.6, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg));
+  const run = s.views.map((v, p) => v && { p, x: X(vpos(p, v)) }).filter(Boolean);
+  if (run.length === 2) svgEl('line', { x1: run[0].x, x2: run[1].x, y1: y, y2: y, stroke: 'var(--gold)', 'stroke-width': 4, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, svg);
+  edges.forEach(({ a, b }) => [a, b].forEach(x => svgEl('circle', { cx: x, cy: y, r: 3.5 * k, fill: 'var(--ink)', 'pointer-events': 'none' }, svg)));
+  edges.forEach(({ f, a, b }) => { // generous invisible hit area for hover and click
+    const hit = svgEl('line', { x1: a, x2: b, y1: y, y2: y, stroke: 'transparent', 'stroke-width': 28, 'vector-effect': 'non-scaling-stroke', style: 'cursor:pointer' }, svg);
+    hit.addEventListener('mousemove', ev => showTip(ev, chainStr(f.views)));
+    hit.addEventListener('mouseleave', hideTip);
+    hit.addEventListener('click', () => runFacet(f));
+  });
+  [0, 1].forEach(p => svgEl('text', { x: p ? 930 + 22 * k : 70 - 22 * k, y: y + 5 * k, 'font-size': 15 * k, 'font-weight': 700, fill: col(p), 'text-anchor': 'middle' }, svg).textContent = 'p' + p);
+  possibleVertices(s).forEach(({ p, b }) => svgEl('circle', { cx: X(b), cy: y, r: 6.5 * k, fill: 'var(--bg)', stroke: col(p), 'stroke-width': 2.2 * k, 'pointer-events': 'none' }, svg));
+  run.forEach(({ p, x }) => {
+    svgEl('circle', { cx: x, cy: y, r: 13 * k, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3 * k, 'pointer-events': 'none' }, svg);
+    svgEl('circle', { cx: x, cy: y, r: 8 * k, fill: col(p), stroke: 'var(--bg)', 'stroke-width': 2 * k, 'pointer-events': 'none' }, svg);
+    svgEl('text', { x, y: y + (p ? 44 : -28) * k, 'text-anchor': 'middle', 'font-size': 14 * k, 'font-weight': 700, fill: col(p) }, svg).textContent = `p${p} ${fmtSet(s.views[p])}`;
+  });
+}
+
+// ----- n = 4: a tetrahedron -----
+let rot = { yaw: 0.55, pitch: 0.42 };
+function rotate(v) {
+  const cy = Math.cos(rot.yaw), sy = Math.sin(rot.yaw), cp = Math.cos(rot.pitch), sp = Math.sin(rot.pitch);
+  const x1 = cy * v[0] + sy * v[2], z1 = -sy * v[0] + cy * v[2];
+  return [x1, cp * v[1] - sp * z1, sp * v[1] + cp * z1];
+}
+function draw3D(s) {
+  const cv = $('cx3'), dpr = devicePixelRatio || 1, W = cv.clientWidth || 500, H = Math.round(Math.min(W * 0.9, innerHeight - 230));
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = css('--bg'); g.fillRect(0, 0, W, H);
+  const S = Math.min(W, H) * 0.27 * zoom.s, ox = W / 2 + (zoom.cx || 0), oy = H / 2 + (zoom.cy || 0);
+  const P = b => { const r = rotate(to3(b)); return [ox + S * r[0], oy - S * r[1], r[2]]; };
+  const line = (a, b) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  const pairs = k => { const o = []; for (let a = 0; a < k; a++) for (let b = a + 1; b < k; b++) o.push([a, b]); return o; };
+  // the tetrahedra of Ch(Δ³) faintly; the ones still possible stronger (the non-immediate ones in their own colour)
+  g.strokeStyle = css('--muted'); g.lineWidth = 1; g.globalAlpha = 0.14;
+  facets.filter(f => f.imm).forEach(f => { const q = f.views.map((v, p) => P(vpos(p, v))); pairs(4).forEach(([i, j]) => line(q[i], q[j])); });
+  g.lineWidth = 1.1;
+  s.reach.forEach(o => {
+    const c = clsOf(o);
+    g.strokeStyle = c === 'is' ? css('--muted') : css(c === 'as' ? '--alt' : '--alt2'); g.globalAlpha = c === 'is' ? 0.5 : 0.28;
+    const q = simplexOf(o).map(v => P(v.b)); pairs(q.length).forEach(([i, j]) => line(q[i], q[j]));
+  });
+  g.globalAlpha = 1;
+  const corners = T4.map((_, p) => { const b = Array(4).fill(0); b[p] = 1; return P(b); });
+  g.strokeStyle = css('--ink'); g.lineWidth = 1.8; pairs(4).forEach(([i, j]) => line(corners[i], corners[j]));
+  const run = s.views.map((v, p) => v && { p, q: P(vpos(p, v)) }).filter(Boolean);
+  if (run.length >= 3) {
+    const faces = [];
+    for (let a = 0; a < run.length; a++) for (let b = a + 1; b < run.length; b++) for (let c = b + 1; c < run.length; c++) faces.push([run[a].q, run[b].q, run[c].q]);
+    faces.sort((x, y) => (x[0][2] + x[1][2] + x[2][2]) - (y[0][2] + y[1][2] + y[2][2]));
+    g.fillStyle = css('--goldfill');
+    faces.forEach(t => { g.beginPath(); g.moveTo(t[0][0], t[0][1]); g.lineTo(t[1][0], t[1][1]); g.lineTo(t[2][0], t[2][1]); g.closePath(); g.fill(); });
+  }
+  g.strokeStyle = css('--gold'); g.lineWidth = 2.6; pairs(run.length).forEach(([i, j]) => line(run[i].q, run[j].q));
+  possibleVertices(s).forEach(({ p, b }) => { const q = P(b); g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fillStyle = css('--bg'); g.fill(); g.lineWidth = 2; g.strokeStyle = col(p); g.stroke(); });
+  g.font = `700 13px ${css('--sans')}`; g.textAlign = 'center';
+  const m = run.length ? [run.reduce((a, o) => a + o.q[0], 0) / run.length, run.reduce((a, o) => a + o.q[1], 0) / run.length] : [W / 2, H / 2];
+  run.forEach(({ p, q }) => {
+    g.beginPath(); g.arc(q[0], q[1], 12, 0, 7); g.lineWidth = 3; g.strokeStyle = css('--gold'); g.stroke();
+    g.beginPath(); g.arc(q[0], q[1], 7.5, 0, 7); g.fillStyle = col(p); g.fill(); g.lineWidth = 2; g.strokeStyle = css('--bg'); g.stroke();
+    let dx = q[0] - m[0], dy = q[1] - m[1], L = Math.hypot(dx, dy);
+    if (L < 1) { dx = corners[p][0] - ox; dy = corners[p][1] - oy; L = Math.hypot(dx, dy) || 1; }
+    const lab = `p${p} ${fmtSet(s.views[p])}`, lx = q[0] + dx / L * 32, ly = q[1] + dy / L * 22 + 4;
+    g.lineWidth = 4; g.strokeStyle = css('--bg'); g.strokeText(lab, lx, ly); g.fillStyle = col(p); g.fillText(lab, lx, ly);
+  });
+  g.font = `700 16px ${css('--sans')}`;
+  corners.forEach((q, p) => { const dx = q[0] - ox, dy = q[1] - oy, L = Math.hypot(dx, dy) || 1; g.fillStyle = col(p); g.fillText('p' + p, q[0] + dx / L * 20, q[1] + dy / L * 20 + 5); });
+}
+(function drag3D() {
+  const cv = $('cx3'); let last = null;
+  cv.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (!last) return;
+    const dx = e.clientX - last[0], dy = e.clientY - last[1];
+    if (e.shiftKey) { zoom.cx = (zoom.cx || 0) + dx; zoom.cy = (zoom.cy || 0) + dy; }
+    else { rot.yaw += dx * 0.01; rot.pitch = Math.max(-1.5, Math.min(1.5, rot.pitch + dy * 0.01)); }
+    last = [e.clientX, e.clientY]; renderComplex();
+  });
+  cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom.s * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  const end = () => { last = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+})();
+
+// pan, zoom and (for the triangle) hover/click on the 2D picture
+(function interact2D() {
+  const svg = $('cx2'), pts = new Map();
+  let moved = 0, pinch0 = null;
+  const world = (cx, cy) => { const m = svg.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); return [p.x, p.y]; };
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  svg.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom.s * Math.exp(-e.deltaY * 0.0015), world(e.clientX, e.clientY)); }, { passive: false });
+  svg.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; if (pts.size === 2) pinch0 = { d: dist(), s: zoom.s }; });
+  svg.addEventListener('pointermove', e => {
+    const prev = pts.get(e.pointerId);
+    if (!prev) { // plain hover
+      if (n !== 3) return;
+      const hits = facetsAt(world(e.clientX, e.clientY) || [0, 0]);
+      hover = { hits, ev: e };
+      svg.classList.toggle('hit', hits.length > 0 && zoom.s === 1);
+      drawHover(); hoverTip();
+      return;
+    }
+    const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; setZoom(pinch0.s * dist() / pinch0.d, world((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)); moved = 99; return; }
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 4 && zoom.s > 1) {
+      if (!svg.hasPointerCapture(e.pointerId)) svg.setPointerCapture(e.pointerId);
+      svg.classList.add('panning'); hideTip();
+      const k = kpx();
+      zoom.cx = (zoom.cx ?? 500) - dx * k; zoom.cy = (zoom.cy ?? 450) - dy * k;
+      clampPan(); renderComplex();
+    }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; svg.classList.remove('panning'); };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  svg.addEventListener('mouseleave', () => { hover = { hits: [], ev: null }; drawHover(); if (n === 3) hideTip(); svg.classList.remove('hit'); });
+  // a drag that panned must not also count as a click on a simplex
+  svg.addEventListener('click', e => {
+    if (moved > 4) { e.stopImmediatePropagation(); return; }
+    if (n !== 3 || !hover.hits.length) return;
+    runFacet(hover.hits[0]);
+    drawHover(); hoverTip();
+  }, true);
+})();
+$('zIn').onclick = () => setZoom(zoom.s * 1.5);
+$('zOut').onclick = () => setZoom(zoom.s / 1.5);
+$('zFit').onclick = resetZoom;
+$('expand').onclick = () => {
+  const on = !$('expand').classList.contains('on');
+  $('expand').classList.toggle('on', on); $('expand').textContent = on ? 'Shrink' : 'Expand';
+  document.querySelector('.stage').classList.toggle('wide', on); document.querySelector('main').classList.toggle('wide', on);
+  requestAnimationFrame(() => { if (state) { sizeTimeline(); renderComplex(); } });
+};
+
+function showTip(ev, text) {
+  const t = $('tip'), r = $('cxwrap').getBoundingClientRect();
+  t.textContent = text;
+  t.hidden = false;
+  t.style.left = Math.max(4, Math.min(ev.clientX - r.left + 14, r.width - t.offsetWidth - 6)) + 'px';
+  // above the cursor (so the highlighted simplex stays visible), below it only if there is no room
+  const above = ev.clientY - r.top - t.offsetHeight - 16;
+  t.style.top = (above >= 4 ? above : Math.min(ev.clientY - r.top + 16, r.height - t.offsetHeight - 6)) + 'px';
+}
+function hideTip() { $('tip').hidden = true; }
+
+// ---------- timeline with the "possible outcomes" strip ----------
+const DX = 22, PAD = 10, STRIP_H = 70, ROW_H = 64;
+const X = t => PAD + t * DX + DX / 2;
+const Y = p => STRIP_H + p * ROW_H + 30;
+let svg, gStrip, gBands, gGlyphs, gArrows, gHover, bandOf;
+function initTimeline() {
+  svg = $('svg'); svg.innerHTML = '';
+  svg.setAttribute('height', STRIP_H + n * ROW_H);
+  svgEl('defs', {}, svg).innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>`;
+  gStrip = svgEl('g', {}, svg); gBands = svgEl('g', {}, svg);
+  const gLines = svgEl('g', {}, svg);
+  gHover = svgEl('g', { 'pointer-events': 'none' }, svg);
+  gGlyphs = svgEl('g', {}, svg); gArrows = svgEl('g', { 'pointer-events': 'none' }, svg);
+  bandOf = Array(n).fill(null);
+  for (let p = 0; p < n; p++) {
+    svgEl('line', { x1: 0, x2: 6000, y1: STRIP_H + p * ROW_H, y2: STRIP_H + p * ROW_H, stroke: 'var(--line)' }, gLines);
+    svgEl('line', { x1: PAD, x2: 6000, y1: Y(p), y2: Y(p), stroke: 'var(--rule)', 'stroke-width': 1.5 }, gLines);
+  }
+  sizeTimeline();
+  const cards = $('cards'); cards.innerHTML = '';
+  for (let p = 0; p < n; p++) {
+    const c = document.createElement('div'); c.className = 'card'; c.id = 'card' + p;
+    c.innerHTML = `<div class="btns"><span class="chip" style="background:${col(p)}">p${p}</span><button class="step">Step</button><button class="crash" title="Crash p${p} permanently" aria-label="Crash p${p}">&#10005;</button></div><div class="meta" data-meta></div>`;
+    c.querySelector('.step').onclick = () => manualAct({ p, x: false });
+    c.querySelector('.crash').onclick = () => manualAct({ p, x: true });
+    cards.appendChild(c);
+  }
+}
+function sizeTimeline() {
+  svg.setAttribute('width', Math.max($('scroll').clientWidth, PAD * 2 + (Math.max(history.length, events.length) + 2) * DX));
+}
+function drawStrip() {
+  gStrip.innerHTML = '';
+  const top = 16, bot = STRIP_H - 10;
+  const yv = c => bot - (bot - top) * Math.log(c) / Math.log(Math.max(F, 2));   // log scale: 207 → 1 still shows small steps
+  svgEl('line', { x1: PAD, x2: 6000, y1: bot, y2: bot, stroke: 'var(--line)' }, gStrip);
+  let prev = snaps[0].reach.length, d = `M${PAD} ${yv(prev)}`;
+  svgEl('text', { x: PAD + 2, y: yv(prev) - 5, 'font-size': 11, fill: 'var(--muted)' }, gStrip).textContent = prev;
+  for (let t = 0; t < cursor; t++) {
+    const c = snaps[t + 1].reach.length, x0 = X(t) - DX / 2;
+    d += ` H${x0} V${yv(c)}`;
+    if (c !== prev) {
+      svgEl('rect', { x: x0, y: 2, width: DX, height: bot - 2, fill: 'var(--gold)', 'fill-opacity': 0.13 }, gStrip);
+      svgEl('text', { x: X(t), y: Math.max(12, yv(c) - 5), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--ink)' }, gStrip).textContent = c;
+    }
+    prev = c;
+  }
+  d += ` H${X(cursor - 1) + DX / 2}`;
+  svgEl('path', { d, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 2 }, gStrip);
+}
+function drawEvent(e, anim) {
+  sizeTimeline();
+  const x = X(e.t), y = Y(e.proc);
+  const g = svgEl('g', { class: anim ? 'pop' : '' }, gGlyphs);
+  if (e.op === 'crash') {
+    const st = { stroke: 'var(--bad)', 'stroke-width': 3, 'stroke-linecap': 'round' };
+    svgEl('line', { x1: x - 7, y1: y - 7, x2: x + 7, y2: y + 7, ...st }, g);
+    svgEl('line', { x1: x - 7, y1: y + 7, x2: x + 7, y2: y - 7, ...st }, g);
+    svgEl('rect', { x: x - DX / 2, y: STRIP_H + e.proc * ROW_H + 2, width: 6000, height: ROW_H - 4, fill: 'var(--bad)', 'fill-opacity': 0.07 }, gBands);
+    return;
+  }
+  if (!bandOf[e.proc]) bandOf[e.proc] = { rect: svgEl('rect', { x: x - DX / 2 + 1, y: STRIP_H + e.proc * ROW_H + 8, height: ROW_H - 16, rx: 6, fill: 'var(--band)' }, gBands), t0: e.t };
+  const b = bandOf[e.proc]; b.rect.setAttribute('width', (e.t - b.t0 + 1) * DX - 2);
+  const txt = (s, fill) => { svgEl('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 700, fill }, g).textContent = s; };
+  if (e.op === 'write_val') { svgEl('rect', { x: x - 8.5, y: y - 8.5, width: 17, height: 17, rx: 4, fill: col(e.proc) }, g); txt('V', '#fff'); }
+  else if (e.op === 'scan_read') {
+    if (e.pass % 2 === 0) svgEl('rect', { x: x - DX / 2, y: Y(e.proc) - 20, width: DX, height: 40, fill: 'var(--ink)', 'fill-opacity': 0.05 }, gBands); // tell collects apart
+    if (e.written) { svgEl('circle', { cx: x, cy: y, r: 8.5, fill: col(e.target), 'fill-opacity': 0.18, stroke: col(e.target), 'stroke-width': 2.4 }, g); txt(e.target, 'var(--ink)'); }
+    else { svgEl('circle', { cx: x, cy: y, r: 8.5, fill: 'var(--bg)', stroke: col(e.target), 'stroke-width': 1.5, 'stroke-dasharray': '3 2' }, g); txt('⊥', 'var(--muted)'); }
+    if (e.end === false) svgEl('text', { x, y: y - 14, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: 'var(--bad)' }, g).textContent = '≠';
+  }
+  else if (e.op === 'read_reg') {
+    if (e.written) { svgEl('circle', { cx: x, cy: y, r: 8.5, fill: col(e.target), 'fill-opacity': 0.18, stroke: col(e.target), 'stroke-width': 2.4 }, g); txt(e.target, 'var(--ink)'); }
+    else { svgEl('circle', { cx: x, cy: y, r: 8.5, fill: 'var(--bg)', stroke: col(e.target), 'stroke-width': 1.5, 'stroke-dasharray': '3 2' }, g); txt('⊥', 'var(--muted)'); }
+  }
+  else if (e.op === 'write_level') { svgEl('rect', { x: x - 8.5, y: y - 8.5, width: 17, height: 17, rx: 8.5, fill: col(e.proc) }, g); txt(e.level, '#fff'); }
+  else if (e.counted) { svgEl('circle', { cx: x, cy: y, r: 8.5, fill: col(e.target), 'fill-opacity': 0.18, stroke: col(e.target), 'stroke-width': 2.4 }, g); txt(e.seen, 'var(--ink)'); }
+  else { svgEl('circle', { cx: x, cy: y, r: 8.5, fill: 'var(--bg)', stroke: e.seen == null ? 'var(--muted)' : col(e.target), 'stroke-width': 1.5, 'stroke-dasharray': '3 2' }, g); txt(e.seen == null ? '⊥' : e.seen, 'var(--muted)'); }
+  if (e.view) {
+    svgEl('circle', { cx: x, cy: y, r: 13.5, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3 }, g);
+    svgEl('text', { x, y: y + 27, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--gold)' }, g).textContent = fmtSet(e.view);
+  }
+}
+// hovering anywhere in a step's column shows that moment in the picture
+function colAt(ev) {
+  const r = svg.getBoundingClientRect(), t = Math.floor((ev.clientX - r.left - PAD) / DX);
+  return t >= 0 && t < cursor ? t : null;
+}
+function setPreview(t) {
+  preview = t;
+  gHover.innerHTML = ''; gArrows.innerHTML = '';
+  if (t != null) {
+    svgEl('rect', { x: X(t) - DX / 2, y: 0, width: DX, height: STRIP_H + n * ROW_H, fill: 'var(--ink)', 'fill-opacity': 0.08 }, gHover);
+    if (pinnedT === t) svgEl('rect', { x: X(t) - DX / 2 + 0.5, y: 0.5, width: DX - 1, height: STRIP_H + n * ROW_H - 1, fill: 'none', stroke: 'var(--ink)', 'stroke-dasharray': '3 2' }, gHover);
+    const e = events[t];
+    if (e && e.src != null && events[e.src]) {
+      const s = events[e.src], x0 = X(s.t), y0 = Y(s.proc), x = X(e.t), y = Y(e.proc);
+      svgEl('path', { d: `M${x0} ${y0} Q${(x0 + x) / 2} ${(y0 + y) / 2 - (y0 === y ? 26 : 0)} ${x} ${y}`, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.6, 'stroke-dasharray': '4 3', 'marker-end': 'url(#ah)' }, gArrows);
+    }
+  }
+  $('narr').classList.toggle('past', t != null);
+  $('narr').innerHTML = t != null ? `<span style="font:13px var(--sans);color:var(--muted)">step t = ${t}:</span> ` + describe(events[t]) : latestNarration();
+  renderComplex();
+}
+$('svg').addEventListener('mousemove', ev => { const t = colAt(ev), want = t != null ? t : pinnedT; if (want !== preview) setPreview(want); });
+$('svg').addEventListener('mouseleave', () => { if (preview !== pinnedT) setPreview(pinnedT); });
+$('svg').addEventListener('click', ev => { const t = colAt(ev); pinnedT = t == null || t === pinnedT ? null : t; setPreview(t); });
+function unpin() { pinnedT = null; preview = null; if (gHover) { gHover.innerHTML = ''; gArrows.innerHTML = ''; } $('narr').classList.remove('past'); }
+
+// ---------- narration ----------
+const NARR_IDLE = 'Press <b>Play</b>, step with &rarr;, or click a simplex to run it.';
+const others = p => [...Array(n).keys()].filter(j => j !== p);
+function countAtLevel(e) { // how many processes p has counted at this level, itself included
+  let c = 1;
+  for (let t = e.t; t >= 0; t--) {
+    const f = events[t]; if (f.proc !== e.proc) continue;
+    if (f.op !== 'read_level' || f.level !== e.level) break;
+    if (f.counted) c++;
+  }
+  return c;
+}
+function describe(e) {
+  if (!e) return NARR_IDLE;
+  const P = p => `<b style="color:${col(p)}">p${p}</b>`, p = P(e.proc);
+  let s;
+  if (e.op === 'crash') s = `${p} crashes: no vertex. Others may still see what it wrote.`;
+  else if (e.op === 'write_val') s = `${p} writes its input ${fmtSet(e.value)} to <i>V</i>[p${e.proc}].`;
+  else if (e.op === 'scan_read') {
+    s = `${p} reads <i>V</i>[p${e.target}] (collect #${e.pass}): ` + (e.written ? `written.` : `⊥.`);
+    if (e.end != null) {
+      const cur = collectResult(e.proc, e.pass, e.t), prev = e.pass > 1 ? collectResult(e.proc, e.pass - 1, e.t) : null;
+      if (e.end) {
+        s += ` Collect #${e.pass} = collect #${e.pass - 1} = ${fmtSet(cur)}: nobody wrote in between. It returns <b>${fmtSet(e.view)}</b>.`;
+        const after = snaps[e.t + 1].views, before = snaps[e.t].views;
+        if (!isImm(after) && isImm(before)) s += ` Now ${violationText(after)}.`;
+      } else if (!prev) s += ` First collect: ${fmtSet(cur)}. It collects again to confirm.`;
+      else s += ` Collect #${e.pass} = ${fmtSet(cur)} &ne; ${fmtSet(prev)}: someone wrote in between, so it collects again.`;
+    }
+  }
+  else if (e.op === 'read_reg') {
+    const q = P(e.target);
+    s = e.written ? `${p} reads <i>V</i>[p${e.target}]: ${q} is in its view.` : `${p} reads <i>V</i>[p${e.target}] = ⊥: ${q} is missing from its view.`;
+    if (e.view) {
+      s += ` It returns <b>${fmtSet(e.view)}</b>.`;
+      const after = snaps[e.t + 1].views, before = snaps[e.t].views;
+      if (clsOf(after) !== clsOf(before) || (!isComparable(after) && isComparable(before))) { const v = violationText(after); if (v) s += ` Now ${v}.`; }
+    }
+  }
+  else if (e.op === 'write_level') s = e.level === n ? `${p} writes <i>L</i>[p${e.proc}] := ${n}, entering at the top level.` : `${p} descends: <i>L</i>[p${e.proc}] := ${e.level}. From now on its view has at most ${e.level} process${e.level === 1 ? '' : 'es'}.`;
+  else {
+    const q = P(e.target);
+    s = `${p} reads ${q}'s level: ${e.seen == null ? '⊥' : e.seen}` + (e.counted ? ` ≤ ${e.level}, so ${q} counts.` : ` > ${e.level}, so ${q} does not count.`);
+    if (e.view) s += ` With ${e.view.length} ≥ ${e.level} processes at level ≤ ${e.level}, it returns <b>${fmtSet(e.view)}</b>.`;
+    else if (e.target === others(e.proc).at(-1)) s += ` Only ${countAtLevel(e)} < ${e.level}, so it must go down a level.`;
+  }
+  const before = snaps[e.t].reach.length, after = snaps[e.t + 1].reach.length;
+  if (after < before) s += ` <span style="color:var(--gold);font-weight:600">${before} → ${after} possible outcome${after === 1 ? '' : 's'}.</span>`;
+  return s;
+}
+// the result of one collect of a double collect: p itself and the written registers it read in that pass
+function collectResult(p, pass, upto) {
+  const out = new Set([p]);
+  for (let t = 0; t <= upto; t++) { const f = events[t]; if (f && f.proc === p && f.op === 'scan_read' && f.pass === pass && f.written) out.add(f.target); }
+  return [...out].sort((a, b) => a - b);
+}
+const latestNarration = () => (cursor ? describe(events[cursor - 1]) : NARR_IDLE);
+
+// ---------- stepping ----------
+function afterStep(e, draw = true) {
+  state = simState();
+  events[e.t] = e;
+  snaps[e.t + 1] = takeSnap();
+  if (draw) drawEvent(e, true);
+}
+function commit(a, e) {
+  if (!e) return false;
+  if (cursor < history.length) history.length = cursor;
+  history.push(a); cursor = history.length;
+  afterStep(e);
+  return true;
+}
+function manualAct(a) {
+  tourEnd();
+  stop(); unpin();
+  if (cursor < history.length) rebuild(cursor);
+  const e = applyAction(a);
+  if (e && commit(actionOf(e), e)) refresh();
+}
+function autoStep() {
+  const e = simAuto();
+  if (!e) { stop(); refresh(); return; }
+  commit(actionOf(e), e);
+  refresh();
+}
+function rebuild(k) {
+  callJson('sim_new', { n, rounds: 1, seed: +$('seed').value || 0, model });
+  applyScheduler();
+  events = []; state = simState(); snaps = [takeSnap()];
+  initTimeline();
+  for (let i = 0; i < k; i++) { const e = applyAction(history[i]); if (!e) break; afterStep(e, false); drawEvent(e, false); }
+  cursor = events.length;
+}
+function goto(k) {
+  k = Math.max(0, Math.min(history.length, k));
+  if (k === cursor) return;
+  unpin();
+  if (k === cursor + 1) { const e = applyAction(history[cursor]); cursor = k; if (e) afterStep(e); }
+  else rebuild(k);
+  refresh();
+}
+function tick() {
+  if (cursor < history.length) goto(cursor + 1);
+  else if ($('mode').value === 'manual') stop();
+  else { unpin(); autoStep(); }
+}
+function stop() { if (timer) { clearInterval(timer); timer = null; } $('play').textContent = 'Play'; }
+function play() {
+  if (timer) return stop();
+  if (cursor >= history.length && state && state.all_done) goto(0);
+  if (cursor >= history.length && $('mode').value === 'manual') return;
+  $('play').textContent = 'Pause';
+  timer = setInterval(tick, 1000 / +$('speed').value);
+}
+function updateTransport() {
+  const manual = $('mode').value === 'manual', total = history.length, atEnd = cursor >= total, done = state.all_done;
+  $('back').disabled = cursor === 0;
+  $('stepBtn').disabled = atEnd && (manual || done);
+  $('play').disabled = !timer && atEnd && manual && !done;
+  if (!timer) $('play').textContent = atEnd && done && total ? 'Replay' : 'Play';
+  $('scrub').max = total; $('scrub').value = cursor;
+  $('scrubLabel').textContent = `step ${cursor} / ${total}`;
+}
+
+// ---------- side panels ----------
+function updateViews() {
+  const head = '<tr>' + [...Array(n)].map((_, p) => `<th><span class="chip" style="background:${col(p)}">p${p}</span></th>`).join('') + '</tr>';
+  const cells = state.procs.map((p, i) => {
+    if (p.views[0]) return `<td><b style="color:${col(i)}">${fmtSet(p.views[0])}</b></td>`;
+    if (p.crashed) return `<td class="pend" style="color:var(--bad)">crashed</td>`;
+    if (p.level != null) return `<td class="pend">level ${p.level}</td>`;
+    if (p.phase === 'scan') return `<td class="pend">collect #${p.pass}${p.prev ? `, last gave ${fmtSet(p.prev)}` : ''}</td>`;
+    if (p.phase === 'collect') return `<td class="pend">sees ${fmtSet(p.seen)} so far</td>`;
+    return `<td class="pend">&middot;</td>`;
+  }).join('');
+  const vs = state.procs.map(p => p.views[0] || null), any = vs.some(Boolean);
+  const done = state.procs.every(p => p.views[0] || p.crashed);
+  let line = '<span class="pend">No process has returned yet.</span>';
+  if (any) line = done && !vs.every(Boolean) ? 'Face: ' + simplexStr(vs) : 'Views: ' + chainStr(vs, !done) + (atomic && !isImm(vs) ? (isComparable(vs) ? ' <span style="color:var(--alt);font:13px var(--sans)">(not immediate)</span>' : ' <span style="color:var(--alt2);font:13px var(--sans)">(not even nested: no snapshot)</span>') : '');
+  $('views').innerHTML = head + '<tr>' + cells + '</tr>' + `<tr><td class="pt" colspan="${n}">${line}</td></tr>`;
+}
+function updateRegisters() {
+  const m = $('mem'); m.style.setProperty('--n', n);
+  const last = cursor ? events[cursor - 1] : null;
+  let h = '<div></div>' + [...Array(n)].map((_, j) => `<div class="hdr" style="color:${col(j)}">p${j}</div>`).join('');
+  h += `<div class="lbl"><i>V</i></div>`;
+  for (let j = 0; j < n; j++) {
+    const v = state.val[0][j], w = last && last.op === 'write_val' && last.proc === j, rd = last && (last.op === 'scan_read' || last.op === 'read_reg') && last.target === j;
+    h += `<div class="cell ${v ? 'has' : ''} ${w ? 'w' : rd ? 'r' : ''}" style="${v ? 'background:' + col(j) : ''}">${v ? fmtSet(v) : '⊥'}</div>`;
+  }
+  if (!atomic) {
+    h += `<div class="lbl"><i>L</i></div>`;
+    for (let j = 0; j < n; j++) {
+      const v = state.level[0][j], w = last && last.op === 'write_level' && last.proc === j, rd = last && last.op === 'read_level' && last.target === j;
+      h += `<div class="cell ${v != null ? 'has' : ''} ${w ? 'w' : rd ? 'r' : ''}" style="${v != null ? 'background:' + col(j) : ''}">${v ?? '⊥'}</div>`;
+    }
+  }
+  m.innerHTML = h;
+}
+const ALGO_IMM = [
+  ['<i>V</i>[<i>i</i>] := <i>i</i>', 'publish the input'],
+  ['<b>for</b> &ell; = <i>n</i>, <i>n</i>&minus;1, …, 1 <b>do</b>', ''],
+  ['&emsp;<i>L</i>[<i>i</i>] := &ell;', ''],
+  ['&emsp;<i>S</i> := {<i>i</i>} &cup; {<i>j</i> &ne; <i>i</i> : <i>L</i>[<i>j</i>] &le; &ell;}', 'one read per j'],
+  ['&emsp;<b>if</b> |<i>S</i>| &ge; &ell; <b>then return</b> <i>S</i>', 'the view: a vertex of Ch(&Delta;)'],
+];
+const ALGO_COLLECT = [
+  ['<i>V</i>[<i>i</i>] := <i>i</i>', 'publish the input'],
+  ['<i>S</i> := {<i>i</i>}', ''],
+  ['<b>for each</b> <i>j</i> &ne; <i>i</i>, in any order, <b>do if</b> <i>V</i>[<i>j</i>] &ne; &perp; <b>then</b> <i>S</i> := <i>S</i> &cup; {<i>j</i>}', 'one read per j'],
+  ['<b>return</b> <i>S</i>', ''],
+];
+const ALGO_ATOMIC = [
+  ['<i>V</i>[<i>i</i>] := <i>i</i>', 'publish the input'],
+  ['<i>c</i> := collect()', 'read V[j] for each j &ne; i, one at a time'],
+  ['<b>repeat</b> <i>c</i>&prime; := <i>c</i>; <i>c</i> := collect() <b>until</b> <i>c</i> = <i>c</i>&prime;', 'until two collects agree'],
+  ['<b>return</b> {<i>i</i>} &cup; {<i>j</i> : <i>c</i>[<i>j</i>] &ne; &perp;}', ''],
+];
+function updateAlgo() {
+  const A = { imm: ALGO_IMM, atomic: ALGO_ATOMIC, collect: ALGO_COLLECT }[model];
+  const tags = A.map(() => []);
+  const line = { imm: { write_val: 0, write_level: 2, read: 3, done: 4 }, atomic: { write_val: 0, scan: 1, done: 1 }, collect: { write_val: 0, collect: 2, done: 3 } }[model];
+  state.procs.forEach((p, i) => {
+    if (p.crashed) return;
+    if (model === 'atomic') tags[p.phase === 'write_val' ? 0 : p.phase === 'done' ? 3 : p.pass > 1 ? 2 : 1].push(i);
+    else tags[line[p.phase]].push(i);
+  });
+  const last = cursor ? events[cursor - 1] : null;
+  const hl = !last || last.op === 'crash' ? -1
+    : model === 'atomic' ? (last.op === 'write_val' ? 0 : last.view ? 3 : last.pass > 1 || last.end === false ? 2 : 1)
+    : model === 'collect' ? (last.view ? 3 : { write_val: 0, read_reg: 2 }[last.op])
+    : (last.view ? 4 : { write_val: 0, write_level: 2, read_level: 3 }[last.op]);
+  $('algo').innerHTML = A.map(([code, cm], k) =>
+    `<div class="ln ${k === hl ? 'hl' : ''}"><span class="no">${k + 1}</span><span class="code">${code}${cm ? `<span class="cm">${cm}</span>` : ''}</span><span class="marks">${tags[k].map(i => `<span class="pc" style="background:${col(i)}">p${i}</span>`).join('')}</span></div>`).join('');
+}
+function updateCards() {
+  state.procs.forEach((p, i) => {
+    const c = $('card' + i); if (!c) return;
+    c.classList.toggle('crashed', p.crashed);
+    c.querySelector('.step').disabled = p.done; c.querySelector('.crash').disabled = p.done;
+    c.querySelector('[data-meta]').textContent = p.crashed ? 'crashed' : p.phase === 'done' ? `returned ${fmtSet(p.views[0])}` : p.text.replace('next: ', '').replace(/([VL])1\[/, '$1[');
+  });
+}
+function refresh() {
+  $('tnow').textContent = state.t;
+  updateCards(); updateRegisters(); updateAlgo(); updateViews(); updateTransport();
+  const idle = cursor === 0 && !timer, manualEmpty = $('mode').value === 'manual' && history.length === 0;
+  $('cue').hidden = !idle;
+  $('cue').textContent = manualEmpty ? '↓ Step a process, or click a simplex' : '◂ Start here';
+  $('play').classList.toggle('nudge', idle && !manualEmpty);
+  drawStrip();
+  if (preview == null) $('narr').innerHTML = latestNarration();
+  renderComplex();
+  const sc = $('scroll');
+  if (cursor) { const x = X(cursor - 1); if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft) sc.scrollLeft = Math.max(0, x - sc.clientWidth * 0.7); }
+  const reach = snaps[cursor].reach.length;
+  $('status').innerHTML = state.all_done
+    ? `<b class="ok">done</b> &middot; ${state.procs.some(p => p.crashed) ? 'lands on a face' : 'one simplex'}: ${simplexStr(state.procs.map(p => p.views[0] || null))}`
+    : `<b>${reach}</b> possible outcome${reach === 1 ? '' : 's'}`;
+  // keep the Execution menu on the simplex the run ended on
+  const end = state.procs.map(p => p.views[0] || null), f = state.all_done && end.every(Boolean) && facetByViews(end);
+  if (f && +$('pickSel').value !== facets.indexOf(f)) { $('pickSel').value = facets.indexOf(f); updatePickInfo(); }
+}
+
+// ---------- choosing a simplex ----------
+function buildPick() {
+  const s = $('pickSel'); s.innerHTML = '';
+  const add = (label, list) => {
+    if (!list.length) return;
+    const g = document.createElement('optgroup'); g.label = label;
+    list.forEach(f => g.appendChild(new Option(chainStr(f.views), facets.indexOf(f))));
+    s.appendChild(g);
+  };
+  if (atomic && F > immCount) {
+    add(`Immediate (the ${immCount} of Ch(Δ${'⁰¹²³'[n - 1]}))`, facets.filter(f => f.cls === 'is'));
+    add(`Snapshot, not immediate (${facets.filter(f => f.cls === 'as').length} more)`, facets.filter(f => f.cls === 'as'));
+    add(`Collect only, not a snapshot (${facets.filter(f => f.cls === 'c').length} more)`, facets.filter(f => f.cls === 'c'));
+  } else {
+    for (let k = 1; k <= n; k++) add(`${k} distinct view${k === 1 ? '' : 's'}`, facets.filter(f => viewGroups(f.views).length === k));
+  }
+  updatePickInfo();
+}
+function updatePickInfo() {
+  const f = facets[+$('pickSel').value]; if (!f) return;
+  const views = f.views.map((w, q) => `<b style="color:${col(q)}">V<sub>${q}</sub></b> = ${fmtSet(w)}`).join(', ');
+  $('pickInfo').innerHTML = views + (f.imm ? '' : `. ${violationText(f.views).replace(/^./, c => c.toUpperCase())}`) + '.';
+}
+function runFacet(f, autoplay = true) {
+  if (!tourBusy) tourEnd();
+  hideTip();
+  $('pickSel').value = facets.indexOf(f);
+  updatePickInfo();
+  reset();
+  history = JSON.parse(readOut(callJson('schedule_for_views', { n, model, views: f.views }))).map(([p, r]) => ({ p, x: false, r }));
+  sizeTimeline();
+  refresh();
+  if (autoplay) play();
+}
+const facetByViews = views => facets.find(f => f.key === outcomeKey(views));
+
+// ---------- scheduler controls ----------
+const MODE_HELP = {
+  manual: 'Use the Step and ✕ buttons next to each process.',
+  round_robin: 'Processes take turns, one step each.',
+  random: 'Each step goes to a random process, weighted by the sliders.',
+  pattern: 'Repeats the sequence: N steps pN, xN crashes pN.',
+};
+function buildSchedulerControls() {
+  const w = $('weights'); w.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const l = document.createElement('label');
+    l.innerHTML = `p${i} <input type="range" min="0" max="10" value="1" data-i="${i}"><span class="wv">1</span>`;
+    l.querySelector('input').addEventListener('input', e => { l.querySelector('.wv').textContent = e.target.value; schedulerChanged(); });
+    w.appendChild(l);
+  }
+  updateModeVisibility();
+}
+function updateModeVisibility() {
+  const m = $('mode').value;
+  $('weights').hidden = m !== 'random'; $('seedWrap').hidden = m !== 'random'; $('patWrap').hidden = m !== 'pattern';
+  $('modeHelp').textContent = MODE_HELP[m];
+  if (m === 'manual') stop();
+  if (state) updateTransport();
+}
+// A new scheduler applies to the steps not taken yet: drop the recorded future so that Play,
+// Replay and Restart do not just replay the old run. A finished (or unstarted) run starts over.
+function schedulerChanged() {
+  applyScheduler();
+  if (!state) return;
+  if (cursor === 0 || state.all_done) { reset(); return; }
+  history.length = cursor;
+  updateTransport();
+}
+function applyScheduler() {
+  const m = $('mode').value;
+  let sch = { kind: 'round_robin' };
+  if (m === 'random') sch = { kind: 'weighted', weights: [...document.querySelectorAll('#weights input')].map(e => +e.value) };
+  if (m === 'pattern') sch = { kind: 'pattern', seq: $('pattern').value.split(/[\s,]+/).filter(Boolean) };
+  callJson('sim_set_scheduler', sch);
+}
+
+// ---------- the two models ----------
+const TEXT = {
+  imm: {
+    name: 'an immediate snapshot',
+    sub: 'Every guarantee holds: the complex is the chromatic subdivision Ch(&Delta;), which tiles the input simplex.',
+    off: [], note: 'Implemented by the Borowsky–Gafni levels algorithm <a href="#ref1">[1]</a>.',
+    cap: '<b>Algorithm</b> &nbsp;Borowsky–Gafni levels <a href="#ref1">[1]</a>, code for <i>p<sub>i</sub></i>',
+    decl: '<b>Shared</b>: <i>V</i>[1..<i>n</i>], <i>L</i>[1..<i>n</i>], single-writer, initially <i>&perp;</i> (a level <i>&perp;</i> counts as <i>n</i>+1).',
+  },
+  atomic: {
+    name: 'an atomic snapshot',
+    sub: 'Reads all registers at once, but drops immediacy: the pink simplices appear, overlapping Ch(&Delta;).',
+    off: ['imm'], note: 'Greyed: not guaranteed. Implemented by double collect <a href="#ref2">[2]</a>.',
+    cap: '<b>Algorithm</b> &nbsp;Double collect, code for <i>p<sub>i</sub></i>',
+    decl: '<b>Shared</b>: <i>V</i>[1..<i>n</i>], single-writer, initially <i>&perp;</i>. collect() reads <i>V</i>[<i>j</i>], <i>j</i> &ne; <i>i</i>, in index order.',
+  },
+  collect: {
+    name: 'a collect',
+    sub: 'Reads the registers one by one, in any order. Drops containment too: the indigo simplices appear.',
+    off: ['cont', 'imm'], note: 'Greyed: not guaranteed.',
+    cap: '<b>Algorithm</b> &nbsp;Collect, code for <i>p<sub>i</sub></i>',
+    decl: '<b>Shared</b>: <i>V</i>[1..<i>n</i>], single-writer, initially <i>&perp;</i>. The scheduler picks the read order.',
+  },
+};
+function applyModelText() {
+  const T = TEXT[model];
+  ['imm', 'atomic', 'collect'].forEach(m => document.body.classList.toggle('m-' + m, model === m));
+  $('sub').innerHTML = T.sub;
+  $('specHd').innerHTML = `Guarantees of ${T.name}, for all <i>p</i>, <i>q</i>:`;
+  document.querySelectorAll('#spec [data-prop]').forEach(e => e.classList.toggle('off', T.off.includes(e.dataset.prop)));
+  $('specNote').innerHTML = T.note;
+  $('algoCap').innerHTML = T.cap; $('algoDecl').innerHTML = T.decl;
+  document.querySelectorAll('.modeswitch button').forEach(b => b.classList.toggle('on', b.dataset.model === model));
+  buildTabs();
+}
+
+// ---------- setup ----------
+function rebuildAll() {
+  n = +$('n').value;
+  facets = JSON.parse(readOut(callJson('facets', { n, model }))).map(f => ({ ...f, imm: f.cls === 'is', key: outcomeKey(f.views) }));
+  F = facets.length; immCount = facets.filter(f => f.imm).length;
+  if (n === 3) facets.forEach(f => { f.xy = f.views.map((v, p) => to2(vpos(p, v))); });
+  $('cx2').toggleAttribute('hidden', n === 4); $('cx3').hidden = n !== 4;
+  const sup = '⁰¹²³'[n - 1], [, kinds] = KIND();
+  $('cxTitle').innerHTML = F > immCount ? `${F} ${kinds}: ${breakdown(cnt)}` : `${F} ${kinds}: the chromatic subdivision Ch(&Delta;${sup})`;
+  hover = { hits: [], ev: null }; gHi = null; hideTip();
+  if (n === 3) init2D();
+  zoom = { s: 1, cx: n === 4 ? 0 : null, cy: n === 4 ? 0 : null };
+  buildPick(); buildSchedulerControls();
+  reset();
+}
+function reset() {
+  stop();
+  history = []; cursor = 0;
+  unpin();
+  rebuild(0);
+  refresh();
+}
+
+// ---------- presets (per model) ----------
+const SEQ = [[0], [0, 1], [0, 1, 2]], ALL = [[0, 1, 2], [0, 1, 2], [0, 1, 2]];
+const PRESETS = {
+  imm: {
+    sequential: { label: 'Sequential', n: 3, mode: 'manual', choose: SEQ,
+      desc: 'p0, then p1, then p2, each alone: the corner triangle at p0.' },
+    synchronous: { label: 'Synchronous', n: 3, mode: 'manual', choose: ALL,
+      desc: 'All in lockstep: everyone sees everyone, the central triangle.' },
+    random: { label: 'Random', n: 3, mode: 'random',
+      desc: 'Random scheduler. Steps can rule out simplices: watch the shaded set shrink to one.' },
+    lockstep: { label: 'Lockstep', n: 3, mode: 'round_robin',
+      desc: 'Round-robin, one operation each.' },
+    crash: { label: 'Crash', n: 3, mode: 'pattern', pattern: '2 2 x2 0 1',
+      desc: 'p2 writes its level, then crashes. Both others still count it: an edge shared by two triangles.' },
+    two: { label: 'Two processes', n: 2, mode: 'random',
+      desc: 'Two processes: a segment cut in three.' },
+    four: { label: 'Four processes', n: 4, mode: 'random',
+      desc: 'Four processes: 75 tetrahedra.' },
+    pick: { label: 'Pick a triangle', n: 3, mode: 'manual',
+      desc: 'Click any triangle to run an execution that produces it.' },
+  },
+  atomic: {
+    notimm: { label: 'Not immediate', n: 3, mode: 'manual', choose: [[0, 1], [0, 1, 2], [0, 1, 2]],
+      desc: 'p0 snapshots {0,1}; then p2 writes and p1 sees everyone. p1 ∈ V₀ but V₁ ⊄ V₀: immediacy fails.' },
+    random: { label: 'Random', n: 3, mode: 'random',
+      desc: 'Random scheduler. Steps can rule out simplices: does the run end on a grey or a pink triangle?' },
+    sequential: { label: 'Sequential', n: 3, mode: 'manual', choose: SEQ,
+      desc: 'One process at a time: an immediate snapshot.' },
+    synchronous: { label: 'Synchronous', n: 3, mode: 'manual', choose: ALL,
+      desc: 'All write, then all scan: the central triangle.' },
+    crash: { label: 'Crash', n: 3, mode: 'pattern', pattern: '2 x2 0 1',
+      desc: 'p2 writes, then crashes. The edge lies in four triangles; in a subdivision, at most two.' },
+    two: { label: 'Two processes', n: 2, mode: 'random',
+      desc: 'Two processes: same complex as the immediate snapshot.' },
+    four: { label: 'Four processes', n: 4, mode: 'random',
+      desc: 'Four processes: 207 tetrahedra (75 + 132).' },
+    pick: { label: 'Pick a triangle', n: 3, mode: 'manual',
+      desc: 'Click any triangle to run it. Where triangles overlap, the one whose middle is nearest the cursor is picked.' },
+  },
+};
+PRESETS.collect = {
+  notsnap: { label: 'Not a snapshot', n: 3, mode: 'manual', choose: [[0, 1], [1, 2], [0, 1, 2]],
+    desc: 'p1 misses p0 and p0 misses p2: V₀ = {0,1}, V₁ = {1,2}. Containment fails.' },
+  random: { label: 'Random', n: 3, mode: 'random',
+    desc: 'Random scheduler. Reads can rule out simplices: does the run end on a grey, pink or indigo triangle?' },
+  sequential: { label: 'Sequential', n: 3, mode: 'manual', choose: SEQ,
+    desc: 'One process at a time: an immediate snapshot.' },
+  crash: { label: 'Crash', n: 3, mode: 'pattern', pattern: '2 x2 0 1',
+    desc: 'p2 writes, then crashes. The edge lies in four triangles.' },
+  two: { label: 'Two processes', n: 2, mode: 'random',
+    desc: 'Two processes: all three complexes coincide.' },
+  four: { label: 'Four processes', n: 4, mode: 'random',
+    desc: 'Four processes: 543 tetrahedra (75 + 132 + 336). The first step takes a moment.' },
+  pick: { label: 'Pick a triangle', n: 3, mode: 'manual',
+    desc: 'Click any triangle to run it. Where triangles overlap, the one whose middle is nearest the cursor is picked.' },
+};
+const presets = () => PRESETS[model];
+function buildTabs() {
+  const nav = $('scen'); nav.innerHTML = '';
+  Object.entries(presets()).sort(([a], [b]) => (b === 'random') - (a === 'random')).forEach(([key, pr]) => {
+    const b = document.createElement('button'); b.dataset.preset = key; b.textContent = pr.label;
+    b.onclick = () => loadPreset(key);
+    nav.appendChild(b);
+  });
+  const t = document.createElement('button'); t.className = 'tourbtn'; t.innerHTML = 'Walkthrough &#9656;';
+  t.title = 'A guided run through all three objects'; t.onclick = tourStart;
+  nav.appendChild(t);
+}
+function setActive(name) { document.querySelectorAll('#scen button').forEach(b => b.classList.toggle('on', b.dataset.preset === name)); }
+function loadPreset(name, autoplay = true) {
+  if (!tourBusy) tourEnd();
+  const pr = presets()[name];
+  setActive(name);
+  $('scenDesc').textContent = pr.desc;
+  $('n').value = pr.n; $('mode').value = pr.mode;
+  if (pr.pattern) $('pattern').value = pr.pattern;
+  rebuildAll();
+  if (pr.choose) runFacet(facetByViews(pr.choose), autoplay);
+  else if (autoplay && pr.mode !== 'manual') play();
+}
+function setModel(m) {
+  if (m === model) return;
+  model = m; atomic = m !== 'imm';
+  applyModelText();
+  loadPreset('random', false); // the first tab, in every model
+}
+
+// ---------- walkthrough ----------
+const TOUR_RUNS = [
+  { model: 'imm', views: [[0], [0, 1], [0, 1, 2]] },
+  { model: 'atomic', views: [[0, 1], [0, 1, 2], [0, 1, 2]] },
+  { model: 'collect', views: [[0, 1], [1, 2], [0, 1, 2]] },
+];
+const TOUR = [
+  [0, 0, 'Three processes. Each writes, then reads the others; its <i>view</i> is the set of processes it saw. Each small triangle on the left is one possible combination of views: 13 for an immediate snapshot.'],
+  [0, 2, 'p0 writes and enters level 3. Already 13 &rarr; 10: the shaded triangles are the outcomes still possible.'],
+  [0, 10, 'Alone, p0 descends to level 1 and returns {0}: its vertex is the corner. 3 outcomes left.'],
+  [0, 17, 'p1 runs next. It counts p0 and returns {0,1}: one outcome left.'],
+  [0, 21, 'p2 sees everyone. The run ends on the corner triangle at p0. Views are nested: {0} &sub; {0,1} &sub; {0,1,2}.'],
+  [1, 0, 'Now an <b>atomic snapshot</b>, built from double collects. 19 triangles: the 13 from before plus 6 pink ones.'],
+  [1, 6, 'p0 collects twice, gets {0,1} both times, and returns it.'],
+  [1, 7, 'Only now does p2 write.'],
+  [1, 11, 'p1 returns {0,1,2}. But p1 &isin; <i>V</i><sub>0</sub> while <i>V</i><sub>1</sub> &#8840; <i>V</i><sub>0</sub>: <b>immediacy fails</b>. A pink triangle, impossible for an immediate snapshot.'],
+  [1, 15, 'p2 also returns {0,1,2}. Views are still nested, so this is a snapshot.'],
+  [2, 0, 'Now a <b>collect</b>: each register read separately, in any order. 25 triangles: 13 + 6 pink + 6 indigo.'],
+  [2, 2, 'p1 writes, then reads <i>V</i>[p0] = &perp;: p1 <b>misses</b> p0.'],
+  [2, 4, 'p0 writes, then reads <i>V</i>[p2] = &perp;: p0 misses p2.'],
+  [2, 7, 'p0 returns {0,1} and p1 returns {1,2}. Neither contains the other: <b>containment fails</b>. An indigo triangle.'],
+  [2, 9, 'Misses form a chain p1 &rarr; p0 &rarr; p2, never a cycle. Your turn: try <b>Pick a triangle</b>, or switch object above.'],
+];
+let tourI = -1, tourRun = -1, tourAnim = null, tourBusy = false;
+function tourLoad(r) {
+  const R = TOUR_RUNS[r];
+  tourBusy = true;
+  try {
+    if (model !== R.model) setModel(R.model);
+    else if (+$('n').value !== 3) { $('n').value = 3; rebuildAll(); }
+    $('mode').value = 'manual'; updateModeVisibility();
+    runFacet(facetByViews(R.views), false);
+  } finally { tourBusy = false; }
+  setActive(null);
+  $('scenDesc').textContent = 'Guided run. Next and Back move between stops; Exit leaves the run here for you to explore.';
+  tourRun = r;
+}
+function tourMove(k) {
+  if (tourAnim) { clearInterval(tourAnim); tourAnim = null; }
+  stop();
+  if (k > cursor && k - cursor <= 10) {
+    tourAnim = setInterval(() => { if (cursor >= k) { clearInterval(tourAnim); tourAnim = null; } else goto(cursor + 1); }, 180);
+  } else goto(k);
+}
+function tourShow(i) {
+  tourI = i;
+  const [r, k, text] = TOUR[i];
+  if (r !== tourRun) tourLoad(r);
+  tourMove(k);
+  $('tourPos').textContent = `${i + 1} / ${TOUR.length}`;
+  $('tourText').innerHTML = text;
+  $('tourBack').disabled = i === 0;
+  $('tourNext').innerHTML = i === TOUR.length - 1 ? 'Finish' : 'Next &#9654;';
+}
+function tourStart() { $('tour').hidden = false; tourRun = -1; tourShow(0); }
+function tourEnd() {
+  if (tourI < 0) return;
+  if (tourAnim) { clearInterval(tourAnim); tourAnim = null; }
+  tourI = -1; tourRun = -1;
+  $('tour').hidden = true;
+}
+const tourNext = () => (tourI === TOUR.length - 1 ? tourEnd() : tourShow(tourI + 1));
+const tourBack = () => { if (tourI > 0) tourShow(tourI - 1); };
+$('tourNext').onclick = tourNext;
+$('tourBack').onclick = tourBack;
+$('tourExit').onclick = tourEnd;
+
+// ---------- wiring ----------
+document.querySelectorAll('.modeswitch button').forEach(b => b.onclick = () => setModel(b.dataset.model));
+$('n').onchange = () => { tourEnd(); setActive(null); rebuildAll(); };
+$('mode').onchange = () => { tourEnd(); setActive(null); updateModeVisibility(); schedulerChanged(); };
+$('pattern').onchange = schedulerChanged;
+$('seed').onchange = () => reset();
+$('play').onclick = play;
+$('stepBtn').onclick = () => { stop(); tick(); };
+$('back').onclick = () => { stop(); goto(cursor - 1); };
+$('restart').onclick = () => { stop(); goto(0); };
+$('scrub').oninput = e => { stop(); goto(+e.target.value); };
+$('speed').oninput = e => { $('speedv').textContent = e.target.value; if (timer) { stop(); play(); } };
+$('pickGo').onclick = () => runFacet(facets[+$('pickSel').value]);
+$('pickSel').onchange = updatePickInfo;
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea')) return;
+  if (tourI >= 0) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); tourNext(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); tourBack(); }
+    else if (e.key === 'Escape') tourEnd();
+    return;
+  }
+  if (e.key === ' ') { e.preventDefault(); play(); }
+  else if (e.key === 'ArrowRight') { stop(); tick(); }
+  else if (e.key === 'ArrowLeft') { stop(); goto(cursor - 1); }
+});
+addEventListener('resize', () => { if (state) { sizeTimeline(); renderComplex(); } });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state) renderComplex(); });
+
+(async function boot() {
+  const bytes = window.IIS_WASM_B64
+    ? Uint8Array.from(atob(window.IIS_WASM_B64), c => c.charCodeAt(0))
+    : new Uint8Array(await (await fetch('iis_sim.wasm')).arrayBuffer());
+  wasm = (await WebAssembly.instantiate(bytes, {})).instance.exports;
+  model = 'imm'; atomic = false; // start from the best-known object, whose complex is a subdivision
+  applyModelText();
+  loadPreset('random', false); // wait for the user to press Play
+})();
+</script>
+</body>
+</html>
