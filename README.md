@@ -1,6 +1,6 @@
 # distcomp-viz
 
-Interactive, model-checked simulators of distributed algorithms. Each one is a Rust crate compiled to WebAssembly and driven by a single HTML page.
+Interactive visualizations of distributed algorithms.
 
 | Simulator | Crate | Page |
 |---|---|---|
