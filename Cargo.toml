@@ -1,5 +1,5 @@
 [workspace]
-members = ["of", "iis"]
+members = ["of", "iis", "bg"]
 resolver = "3"
 
 [profile.release]
